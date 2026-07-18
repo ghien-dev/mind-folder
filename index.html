@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Két Sắt Album Ảnh & Video Mã Hóa</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #121212; color: #e5e5e5; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 0; border-bottom: 1px solid #2a2a2a; margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 {
+      font-size: 20px; background: linear-gradient(90deg, #fbbf24, #d97706);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .muted { color: #8a8a8a; font-size: 13px; }
+    .green { color: #4ade80; }
+    .red { color: #f87171; }
+    .card {
+      background: #1c1c1e; border: 1px solid #333; border-radius: 16px;
+      padding: 28px; max-width: 440px; margin: 0 auto; text-align: center;
+    }
+    .card h2 { font-size: 19px; margin: 16px 0 8px; }
+    .card p { font-size: 13px; color: #9a9a9a; margin-bottom: 16px; line-height: 1.5; }
+    .icon-circle {
+      width: 72px; height: 72px; border-radius: 50%; background: #2a2a2a;
+      border: 1px solid rgba(251,191,36,.35); display: flex; align-items: center;
+      justify-content: center; font-size: 34px; margin: 0 auto;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 10px; font-weight: 600;
+      font-size: 14px; padding: 12px 16px; transition: filter .15s, opacity .15s;
+      font-family: inherit;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: #f59e0b; color: #171717; width: 100%; }
+    .btn-white { background: #f5f5f5; color: #1a1a1a; width: 100%; }
+    .btn-dark { background: #3a3a3c; color: #fff; }
+    .btn-danger { background: #7f1d1d; color: #fecaca; }
+    .btn-small { padding: 8px 12px; font-size: 13px; }
+    .btn-link {
+      background: none; color: #8a8a8a; font-size: 12px; font-weight: 500;
+      padding: 8px; text-decoration: underline; width: 100%;
+    }
+    .btn-link:hover { color: #fbbf24; }
+    input[type="password"], input[type="text"], textarea {
+      width: 100%; background: #111; border: 1px solid #3a3a3c; border-radius: 10px;
+      padding: 12px 14px; color: #eee; font-size: 16px; outline: none;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus { border-color: #f59e0b; }
+    .pin-input { text-align: center; font-size: 22px; letter-spacing: 8px; }
+    label { display: block; text-align: left; font-size: 12px; color: #9a9a9a; margin: 14px 0 6px; font-weight: 600; }
+    .hint-text { font-size: 11px; color: #6b6b6b; text-align: left; margin-top: 6px; line-height: 1.5; }
+    .stack > * + * { margin-top: 12px; }
+    .hidden { display: none !important; }
+    .hint-box {
+      background: #111; border: 1px dashed #f59e0b; border-radius: 10px;
+      padding: 14px; font-size: 14px; color: #fbbf24; text-align: left; line-height: 1.5;
+    }
+    .hint-box .hint-label { font-size: 11px; color: #8a8a8a; display: block; margin-bottom: 6px; font-weight: 600; }
+    .scope-box {
+      background: #111; border: 1px solid #333; border-radius: 10px;
+      padding: 14px; text-align: left; margin-bottom: 16px;
+    }
+    .scope-box .hint-label { font-size: 11px; color: #8a8a8a; display: block; margin-bottom: 10px; font-weight: 600; letter-spacing: .5px; }
+    .scope-line { font-size: 12.5px; color: #cfcfcf; line-height: 1.55; margin-bottom: 8px; }
+    .scope-line b { color: #eee; }
+    .scope-line code {
+      font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+      background: #1f1f1f; border: 1px solid #3a3a3c; border-radius: 5px; padding: 1px 5px; color: #fbbf24;
+    }
+    .scope-note { font-size: 11px; color: #6b6b6b; line-height: 1.5; margin: 0; }
+    .warn-box {
+      background: rgba(127,29,29,.25); border: 1px solid #7f1d1d; border-radius: 10px;
+      padding: 12px; font-size: 12px; color: #fca5a5; text-align: left; line-height: 1.5;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; background: #1c1c1e; border: 1px solid #333; border-radius: 14px;
+      padding: 14px 16px; margin-bottom: 20px;
+    }
+    .toolbar h2 { font-size: 17px; color: #fbbf24; }
+    .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .file-label {
+      background: #f59e0b; color: #171717; font-weight: 600; font-size: 13px;
+      padding: 9px 14px; border-radius: 10px; cursor: pointer; display: inline-block;
+    }
+    .file-label:hover { filter: brightness(1.1); }
+    .grid {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+    .cell {
+      position: relative; aspect-ratio: 1/1; background: #1c1c1e; border-radius: 12px;
+      overflow: hidden; border: 1px solid #333; display: flex; align-items: center;
+      justify-content: center;
+    }
+    .cell:hover { border-color: #f59e0b; }
+    .cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cell .overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,.65); opacity: 0;
+      transition: opacity .15s; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 8px;
+    }
+    .cell:hover .overlay, .cell:focus-within .overlay { opacity: 1; }
+    .cell .fname { font-size: 11px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cell .actions { display: flex; gap: 6px; }
+    .cell .actions button { flex: 1; padding: 6px 4px; font-size: 11px; border-radius: 7px; }
+    .pulse { animation: pulse 1.2s ease-in-out infinite; font-size: 12px; color: #777; }
+    @keyframes pulse { 50% { opacity: .4; } }
+    #modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 50;
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+      padding: 20px;
+    }
+    #modal img, #modal video { max-width: 95vw; max-height: 85vh; border-radius: 8px; }
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #2a2a2a; border: 1px solid #444; color: #eee; padding: 10px 18px;
+      border-radius: 10px; font-size: 13px; z-index: 100; max-width: 90vw;
+    }
+    progress { width: 100%; height: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand"><span style="font-size:28px">🔐</span><h1>Secret Vault</h1></div>
+      <div id="auth-status" class="muted">Chưa kết nối Google Drive</div>
+    </header>
+
+    <!-- MÀN HÌNH 1: KẾT NỐI GOOGLE -->
+    <div id="screen-connect" class="card">
+      <div class="icon-circle">🛡️</div>
+      <h2>Két Sắt Ảnh & Video</h2>
+      <p>Mọi dữ liệu được mã hóa AES-GCM 256-bit ngay trên thiết bị của bạn trước khi gửi lên Google Drive. Google chỉ lưu các file mã hóa vô nghĩa.</p>
+      <div class="scope-box">
+        <span class="hint-label">APP NÀY XIN QUYỀN GÌ</span>
+        <p class="scope-line">✅ Tạo và đọc dữ liệu <b>của riêng nó</b> trong một thư mục ẩn trên Drive (<code>.topsecret</code>).</p>
+        <p class="scope-line">🚫 <b>Không</b> đọc được ảnh, tài liệu hay bất kỳ file nào khác của bạn — Google chặn ở tầng API, không phải app tự hứa.</p>
+        <p class="scope-note">Màn hình của Google sẽ hiện dòng <i>"View and manage the app's own configuration data in your Google Drive"</i> — đó chính là quyền hạn chế nói trên.</p>
+      </div>
+      <button class="btn-white" onclick="connectGoogle()">🔗 Kết nối Google Drive</button>
+    </div>
+
+    <!-- MÀN HÌNH 2: TẠO KÉT LẦN ĐẦU -->
+    <div id="screen-setup" class="card hidden">
+      <div class="icon-circle">✨</div>
+      <h2>Tạo Két Sắt Mới</h2>
+      <p>Tài khoản Drive này chưa có két sắt. Đặt mã PIN để dùng hàng ngày, và một passphrase khôi phục để mở két trên máy mới.</p>
+      <div class="stack" style="text-align:left">
+        <label>Mã PIN (tối thiểu 4 ký tự):</label>
+        <input type="password" id="setup-pin" class="pin-input" maxlength="32" placeholder="••••••">
+        <label>Nhập lại mã PIN:</label>
+        <input type="password" id="setup-pin2" class="pin-input" maxlength="32" placeholder="••••••">
+
+        <label>Passphrase khôi phục (tối thiểu 8 ký tự):</label>
+        <input type="password" id="setup-pass" placeholder="một câu dài bạn không quên">
+        <label>Nhập lại passphrase:</label>
+        <input type="password" id="setup-pass2" placeholder="nhập lại">
+        <div class="hint-text">Passphrase này bọc chìa khóa két trên Drive. Bạn chỉ gõ nó khi mở két trên trình duyệt mới. Càng dài càng an toàn — hãy dùng cả câu, không phải một từ.</div>
+
+        <label>Câu hỏi gợi ý (không bắt buộc):</label>
+        <input type="text" id="setup-hint" maxlength="120" placeholder="VD: Câu hát mẹ hay ru hồi bé?">
+        <div class="hint-text">Hiện lên khi bạn mở két ở máy khác, để nhắc bạn nhớ passphrase.</div>
+
+        <div class="warn-box">
+          ⚠️ Câu hỏi gợi ý được lưu <b>không mã hóa</b> — nó phải đọc được trước khi có passphrase. Đừng viết câu mà người khác đoán ra đáp án.
+          <br><br>
+          Quên PIN thì đặt lại được bằng passphrase. Nhưng <b>quên passphrase mà đổi trình duyệt = mất toàn bộ dữ liệu vĩnh viễn.</b> Passphrase không đổi được về sau. Không ai khôi phục được, kể cả Google.
+        </div>
+        <button class="btn-primary" id="btn-create-vault" onclick="createVault()">🔒 Tạo Két Sắt</button>
+      </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: KHÔI PHỤC BẰNG PASSPHRASE (trình duyệt mới / quên PIN) -->
+    <div id="screen-recover" class="card hidden">
+      <div class="icon-circle">🔑</div>
+      <h2 id="recover-title">Trình Duyệt Mới</h2>
+      <p id="recover-desc">Tài khoản này đã có két sắt, nhưng trình duyệt này chưa giữ chìa khóa. Nhập passphrase khôi phục để lấy chìa khóa về.</p>
+      <div class="stack" style="text-align:left">
+        <div id="recover-hint" class="hint-box hidden">
+          <span class="hint-label">CÂU HỎI GỢI Ý CỦA BẠN</span>
+          <span id="recover-hint-text"></span>
+        </div>
+        <label>Passphrase khôi phục:</label>
+        <input type="password" id="recover-pass" placeholder="passphrase bạn đặt khi tạo két"
+               onkeydown="if(event.key==='Enter')recoverSecret()">
+        <button class="btn-primary" id="btn-recover" onclick="recoverSecret()">🔓 Lấy chìa khóa</button>
+      </div>
+    </div>
+
+    <!-- MÀN HÌNH 4: MỞ KHÓA -->
+    <div id="screen-unlock" class="card hidden">
+      <div class="icon-circle">🛡️</div>
+      <h2>Mở Khóa Két Sắt</h2>
+      <p>Nhập mã PIN để mở két.</p>
+      <div class="stack" style="text-align:left">
+        <label>Mã PIN:</label>
+        <input type="password" id="unlock-pin" class="pin-input" maxlength="32" placeholder="••••••"
+               onkeydown="if(event.key==='Enter')unlockVault()">
+        <button class="btn-primary" onclick="unlockVault()">🔓 Mở Két Sắt</button>
+        <button class="btn-link" onclick="showRecoverScreen('resetpin')">Quên PIN? Đặt lại bằng passphrase khôi phục</button>
+      </div>
+    </div>
+
+    <!-- MÀN HÌNH 5: ĐỔI / ĐẶT LẠI MÃ PIN -->
+    <div id="screen-setpin" class="card hidden">
+      <div class="icon-circle">🔑</div>
+      <h2 id="setpin-title">Đổi Mã PIN</h2>
+      <p id="setpin-desc">Ảnh và video trong két không bị mã hóa lại — chỉ chìa khóa được bọc lại bằng PIN mới.</p>
+      <div class="stack" style="text-align:left">
+        <div id="setpin-old-section">
+          <label>Mã PIN hiện tại:</label>
+          <input type="password" id="setpin-old" class="pin-input" maxlength="32" placeholder="••••••">
+        </div>
+        <label>Mã PIN mới (tối thiểu 4 ký tự):</label>
+        <input type="password" id="setpin-new" class="pin-input" maxlength="32" placeholder="••••••">
+        <label>Nhập lại mã PIN mới:</label>
+        <input type="password" id="setpin-new2" class="pin-input" maxlength="32" placeholder="••••••"
+               onkeydown="if(event.key==='Enter')applyNewPin()">
+        <button class="btn-primary" id="btn-setpin" onclick="applyNewPin()">💾 Lưu mã PIN mới</button>
+        <button class="btn-link" id="btn-setpin-cancel" onclick="cancelSetPin()">Hủy, quay lại két</button>
+      </div>
+    </div>
+
+    <!-- MÀN HÌNH 5: KÉT ĐANG MỞ -->
+    <div id="screen-vault" class="hidden">
+      <div class="toolbar">
+        <div>
+          <h2>Két Sắt Đang Mở</h2>
+          <span id="vault-info" class="muted">0 mục bí mật</span>
+        </div>
+        <div class="toolbar-actions">
+          <label class="file-label">➕ Thêm Ảnh/Video
+            <input type="file" id="file-input" accept="image/*,video/*" multiple onchange="handleFileUpload(event)" style="display:none">
+          </label>
+          <button class="btn-dark btn-small" onclick="showSetPin('change')">🔑 Đổi PIN</button>
+          <button class="btn-dark btn-small" onclick="lockVault()">🔒 Khóa lại</button>
+        </div>
+      </div>
+      <div id="upload-progress" class="hidden" style="margin-bottom:16px">
+        <div class="muted" id="upload-progress-text" style="margin-bottom:6px"></div>
+        <progress id="upload-progress-bar" value="0" max="1"></progress>
+      </div>
+      <div id="media-grid" class="grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL XEM ẢNH/VIDEO -->
+  <div id="modal" class="hidden" onclick="closeModal()">
+    <div id="modal-content" onclick="event.stopPropagation()"></div>
+    <button class="btn-dark btn-small" onclick="closeModal()">✕ Đóng</button>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script>
+    // ====== CẤU HÌNH — thay bằng Client ID từ Google Cloud Console ======
+    const CLIENT_ID = '818963112226-tuivhrovg44avilklrng0084mesnfjmd.apps.googleusercontent.com';
+    // Chỉ cần appdata: toàn bộ dữ liệu nằm trong appDataFolder, app không đụng
+    // tới bất kỳ file nào khác trên Drive của bạn.
+    const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
+
+    const APP_FOLDER_NAME = '.topsecret';
+    const KEYRING_FILE_NAME = 'keyring.enc';
+    const INDEX_FILE_NAME = 'index.enc';
+    const PBKDF2_ITERATIONS = 310000;
+    const KEYRING_VERSION = 3;
+    const MIN_PIN_LEN = 4;
+    const MIN_PASSPHRASE_LEN = 8;
+    const MAX_FILE_MB = 200;
+
+    let accessToken = null;
+    let tokenExpiresAt = 0;
+    let tokenClient = null;
+    let cryptoKey = null;        // MasterKey đã import — khóa mã hóa ảnh/video/index
+    let masterRaw = null;        // MasterKey dạng thô, cần để bọc lại khi đổi PIN
+    let keyring = null;          // { version, vaultId, pin, recovery }
+    let keyringFileId = null;
+    let appFolderId = null;
+    let vaultIndex = { items: [] };
+    let indexFileId = null;
+    let deviceSecretHex = null;  // Secret Key hex có gạch nối, cache ở localStorage
+    let objectUrls = [];         // thu hồi khi khóa két để xóa dữ liệu giải mã khỏi RAM
+    let recoverIntent = 'unlock';// 'unlock' (trình duyệt mới) | 'resetpin' (quên PIN)
+    let setPinMode = 'change';   // 'change' (biết PIN cũ) | 'reset' (vừa gõ đúng passphrase)
+
+    // ====== TIỆN ÍCH ======
+    const $ = (id) => document.getElementById(id);
+    function toast(msg, ms = 3500) {
+      $('toast').innerText = msg;
+      $('toast').classList.remove('hidden');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => $('toast').classList.add('hidden'), ms);
+    }
+    function showScreen(name) {
+      ['connect','setup','recover','unlock','setpin','vault'].forEach(s =>
+        $('screen-' + s).classList.toggle('hidden', s !== name));
+    }
+    const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const unb64 = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+    function toHexGroups(bytes) {
+      const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      return hex.match(/.{1,8}/g).join('-');
+    }
+    function fromHexGroups(str) {
+      const hex = (str || '').replace(/[^0-9a-fA-F]/g, '');
+      if (hex.length !== 64) return null; // 32 bytes
+      return new Uint8Array(hex.match(/.{2}/g).map(h => parseInt(h, 16)));
+    }
+    const secretStorageKey = () => 'sv_secret_' + keyring.vaultId;
+
+    // ====== 1. GOOGLE OAUTH (GIS token flow) ======
+    function requestToken() {
+      return new Promise((resolve, reject) => {
+        if (!tokenClient) {
+          tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID, scope: SCOPES, callback: () => {}
+          });
+        }
+        tokenClient.callback = (resp) => {
+          if (resp.error) return reject(new Error(resp.error));
+          accessToken = resp.access_token;
+          tokenExpiresAt = Date.now() + (resp.expires_in - 60) * 1000;
+          $('auth-status').innerText = '✅ Đã kết nối Google Drive';
+          $('auth-status').className = 'muted green';
+          resolve();
+        };
+        tokenClient.requestAccessToken();
+      });
+    }
+
+    async function connectGoogle() {
+      try {
+        await requestToken();
+        await routeAfterConnect();
+      } catch (e) {
+        console.error(e);
+        toast('Kết nối Google thất bại: ' + e.message);
+      }
+    }
+
+    // Gọi Drive API, tự xin token lại nếu hết hạn/401
+    async function driveFetch(url, options = {}) {
+      if (Date.now() > tokenExpiresAt) {
+        toast('Phiên Google hết hạn, đang kết nối lại...');
+        await requestToken();
+      }
+      options.headers = { ...(options.headers || {}), 'Authorization': 'Bearer ' + accessToken };
+      let res = await fetch(url, options);
+      if (res.status === 401) {
+        await requestToken();
+        options.headers['Authorization'] = 'Bearer ' + accessToken;
+        res = await fetch(url, options);
+      }
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`Drive API lỗi ${res.status}: ${body.slice(0, 200)}`);
+      }
+      return res;
+    }
+
+    // ====== 2. DRIVE HELPERS (mọi thứ nằm trong appDataFolder/.topsecret) ======
+    // Tên file do app tự đặt, nhưng vẫn escape để query Drive không vỡ.
+    const escapeQ = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    async function driveQuery(q) {
+      const url = 'https://www.googleapis.com/drive/v3/files'
+        + `?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id,name)`;
+      const res = await driveFetch(url);
+      const data = await res.json();
+      return data.files || [];
+    }
+
+    // Tìm hoặc tạo thư mục .topsecret ngay dưới appDataFolder
+    async function ensureAppFolder() {
+      const found = await driveQuery(
+        `name='${escapeQ(APP_FOLDER_NAME)}' and mimeType='application/vnd.google-apps.folder'`
+        + ` and 'appDataFolder' in parents and trashed=false`);
+      if (found.length) return found[0].id;
+
+      const res = await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: APP_FOLDER_NAME,
+          mimeType: 'application/vnd.google-apps.folder',
+          parents: ['appDataFolder']
+        })
+      });
+      const data = await res.json();
+      if (!data.id) throw new Error('Không tạo được thư mục ' + APP_FOLDER_NAME);
+      return data.id;
+    }
+
+    async function driveFindInFolder(name) {
+      const files = await driveQuery(
+        `name='${escapeQ(name)}' and '${appFolderId}' in parents and trashed=false`);
+      return files.length ? files[0].id : null;
+    }
+
+    async function driveUpload(fileName, bytes, existingId = null) {
+      if (existingId) {
+        await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes
+        });
+        return existingId;
+      }
+      const metadata = { name: fileName, mimeType: 'application/octet-stream', parents: [appFolderId] };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', new Blob([bytes]));
+      const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST', body: form
+      });
+      const data = await res.json();
+      if (!data.id) throw new Error('Upload không trả về file ID');
+      return data.id;
+    }
+
+    async function driveDownload(fileId) {
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+      return await res.arrayBuffer();
+    }
+
+    async function driveDelete(fileId) {
+      await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' });
+    }
+
+    // ====== 3. MẬT MÃ ======
+    // MasterKey (32 bytes ngẫu nhiên) là thứ THỰC SỰ mã hóa ảnh/video/index.
+    // PIN và passphrase không mã hóa gì cả — chúng chỉ *bọc* MasterKey:
+    //
+    //   pinKey  = PBKDF2( SecretKey ‖ PIN, pin.salt )      → pin.ct      = wrap(MasterKey)
+    //   passKey = PBKDF2( passphrase, recovery.salt )      → recovery.master.ct = wrap(MasterKey)
+    //                                                        recovery.secret.ct = wrap(SecretKey)
+    //
+    // Nhờ vậy đổi PIN chỉ là bọc lại MasterKey — không đụng byte nào của ảnh.
+    // PIN sai thì AES-GCM ném lỗi ngay lúc mở gói, nên không cần blob kiểm tra riêng.
+    async function pbkdf2(materialBytes, saltBytes, iterations) {
+      const keyMaterial = await crypto.subtle.importKey('raw', materialBytes, 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+        keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+      );
+    }
+
+    function derivePinKey(pin, secretBytes, saltBytes, iterations) {
+      const pinBytes = new TextEncoder().encode(pin);
+      const material = new Uint8Array(secretBytes.length + pinBytes.length);
+      material.set(secretBytes, 0);
+      material.set(pinBytes, secretBytes.length);
+      return pbkdf2(material, saltBytes, iterations);
+    }
+
+    const deriveWrapKey = (passphrase, saltBytes, iterations) =>
+      pbkdf2(new TextEncoder().encode(passphrase), saltBytes, iterations);
+
+    const encryptBytes = (buf, key, iv) => crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, buf);
+    const decryptBytes = (buf, key, iv) => crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, buf);
+
+    const importMaster = (raw) =>
+      crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+    async function wrapBytes(raw, key) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await encryptBytes(raw, key, iv);
+      return { iv: b64(iv), ct: b64(ct) };
+    }
+
+    // Ném lỗi nếu sai khóa — đây chính là cơ chế xác thực PIN/passphrase.
+    const unwrapBytes = async (box, key) =>
+      new Uint8Array(await decryptBytes(unb64(box.ct), key, unb64(box.iv)));
+
+    // ====== 4. ĐIỀU HƯỚNG SAU KHI KẾT NỐI ======
+    async function routeAfterConnect() {
+      appFolderId = await ensureAppFolder();
+      keyringFileId = await driveFindInFolder(KEYRING_FILE_NAME);
+
+      if (!keyringFileId) {
+        showScreen('setup');       // user mới
+        $('setup-pin').focus();
+        return;
+      }
+
+      const buf = await driveDownload(keyringFileId);
+      keyring = JSON.parse(new TextDecoder().decode(buf));
+
+      if (keyring.version !== KEYRING_VERSION) {
+        const found = keyring.version;
+        keyring = null;
+        return toast(`Két này dùng định dạng keyring v${found} — bản app hiện tại chỉ đọc được `
+          + `v${KEYRING_VERSION}. Không có đường nâng cấp tự động.`, 12000);
+      }
+
+      const stored = localStorage.getItem(secretStorageKey());
+      if (stored) {
+        deviceSecretHex = stored;  // máy quen → chỉ cần PIN
+        showScreen('unlock');
+        $('unlock-pin').focus();
+      } else {
+        showRecoverScreen('unlock');  // trình duyệt mới → hỏi passphrase
+      }
+    }
+
+    // ====== 5. TẠO KÉT LẦN ĐẦU ======
+    async function createVault() {
+      const pin = $('setup-pin').value;
+      const pin2 = $('setup-pin2').value;
+      const pass = $('setup-pass').value;
+      const pass2 = $('setup-pass2').value;
+      const hint = $('setup-hint').value.trim();
+
+      if (pin.length < MIN_PIN_LEN) return toast(`Mã PIN cần tối thiểu ${MIN_PIN_LEN} ký tự.`);
+      if (pin !== pin2) return toast('Hai lần nhập PIN không khớp.');
+      if (pass.length < MIN_PASSPHRASE_LEN) return toast(`Passphrase cần tối thiểu ${MIN_PASSPHRASE_LEN} ký tự.`);
+      if (pass !== pass2) return toast('Hai lần nhập passphrase không khớp.');
+      if (pass === pin) return toast('Passphrase phải khác mã PIN.');
+
+      const btn = $('btn-create-vault');
+      btn.disabled = true; btn.innerText = 'Đang tạo két...';
+      try {
+        const secretBytes = crypto.getRandomValues(new Uint8Array(32));
+        deviceSecretHex = toHexGroups(secretBytes);
+
+        // MasterKey — khóa mã hóa thật, không bao giờ dẫn xuất từ PIN hay passphrase
+        masterRaw = crypto.getRandomValues(new Uint8Array(32));
+        cryptoKey = await importMaster(masterRaw);
+
+        // Bọc MasterKey bằng SecretKey + PIN (đường vào hàng ngày)
+        const pinSalt = crypto.getRandomValues(new Uint8Array(16));
+        const pinKey = await derivePinKey(pin, secretBytes, pinSalt, PBKDF2_ITERATIONS);
+
+        // Bọc cả MasterKey lẫn SecretKey bằng passphrase (đường khôi phục)
+        const recSalt = crypto.getRandomValues(new Uint8Array(16));
+        const passKey = await deriveWrapKey(pass, recSalt, PBKDF2_ITERATIONS);
+
+        keyring = {
+          version: KEYRING_VERSION,
+          vaultId: b64(crypto.getRandomValues(new Uint8Array(9))),
+          pin: { salt: b64(pinSalt), iterations: PBKDF2_ITERATIONS, ...(await wrapBytes(masterRaw, pinKey)) },
+          recovery: {
+            salt: b64(recSalt),
+            iterations: PBKDF2_ITERATIONS,
+            hint: hint,           // plaintext — phải đọc được trước khi có passphrase
+            master: await wrapBytes(masterRaw, passKey),
+            secret: await wrapBytes(secretBytes, passKey)
+          }
+        };
+        const keyringBytes = new TextEncoder().encode(JSON.stringify(keyring));
+        keyringFileId = await driveUpload(KEYRING_FILE_NAME, keyringBytes);
+
+        localStorage.setItem(secretStorageKey(), deviceSecretHex);
+
+        vaultIndex = { items: [] };
+        indexFileId = null;
+        await saveVaultIndex();
+
+        showScreen('vault');
+        renderVaultGrid();
+        toast('Đã tạo két sắt. Đừng quên passphrase khôi phục!');
+      } catch (e) {
+        console.error(e);
+        toast('Tạo két thất bại: ' + e.message);
+      } finally {
+        btn.disabled = false; btn.innerText = '🔒 Tạo Két Sắt';
+      }
+    }
+
+    // ====== 6. KHÔI PHỤC BẰNG PASSPHRASE ======
+    // intent 'unlock'   → trình duyệt mới: chỉ cần lấy lại SecretKey, xong vẫn hỏi PIN.
+    // intent 'resetpin' → quên PIN: lấy cả MasterKey để đặt PIN mới mà không cần PIN cũ.
+    function showRecoverScreen(intent) {
+      recoverIntent = intent;
+      const resetting = intent === 'resetpin';
+      $('recover-title').textContent = resetting ? 'Đặt Lại Mã PIN' : 'Trình Duyệt Mới';
+      $('recover-desc').textContent = resetting
+        ? 'Nhập passphrase khôi phục để mở két mà không cần PIN cũ, rồi đặt PIN mới.'
+        : 'Tài khoản này đã có két sắt, nhưng trình duyệt này chưa giữ chìa khóa. Nhập passphrase khôi phục để lấy chìa khóa về.';
+
+      const hint = keyring && keyring.recovery && keyring.recovery.hint;
+      $('recover-hint').classList.toggle('hidden', !hint);
+      $('recover-hint-text').textContent = hint || '';   // textContent: hint là dữ liệu người dùng
+      $('recover-pass').value = '';
+      showScreen('recover');
+      $('recover-pass').focus();
+    }
+
+    async function recoverSecret() {
+      const pass = $('recover-pass').value;
+      if (!pass) return toast('Vui lòng nhập passphrase khôi phục.');
+
+      const btn = $('btn-recover');
+      btn.disabled = true; btn.innerText = 'Đang giải mã chìa khóa...';
+      try {
+        const rec = keyring.recovery;
+        const passKey = await deriveWrapKey(pass, unb64(rec.salt), rec.iterations);
+        const secretBytes = await unwrapBytes(rec.secret, passKey);  // sai passphrase → ném ở đây
+
+        deviceSecretHex = toHexGroups(secretBytes);
+        localStorage.setItem(secretStorageKey(), deviceSecretHex);
+
+        if (recoverIntent === 'resetpin') {
+          masterRaw = await unwrapBytes(rec.master, passKey);
+          cryptoKey = await importMaster(masterRaw);
+          showSetPin('reset');
+          toast('✅ Đã mở được két. Giờ đặt mã PIN mới.');
+        } else {
+          showScreen('unlock');
+          $('unlock-pin').focus();
+          toast('✅ Đã lấy được chìa khóa. Giờ nhập mã PIN.');
+        }
+      } catch (e) {
+        console.error(e);
+        toast('❌ Passphrase khôi phục không đúng.');
+      } finally {
+        btn.disabled = false; btn.innerText = '🔓 Lấy chìa khóa';
+      }
+    }
+
+    // ====== 7. MỞ KHÓA ======
+    // Mở gói pin.ct thành công = đúng PIN. Sai PIN thì AES-GCM ném lỗi.
+    async function unlockVault() {
+      const pin = $('unlock-pin').value;
+      if (!pin) return toast('Vui lòng nhập mã PIN.');
+      if (!deviceSecretHex) return showRecoverScreen('unlock');
+
+      try {
+        masterRaw = await unwrapMasterWithPin(pin);
+        cryptoKey = await importMaster(masterRaw);
+        await loadVaultIndex();
+        showScreen('vault');
+        renderVaultGrid();
+      } catch (e) {
+        console.error(e);
+        toast('❌ Sai mã PIN.');
+      }
+    }
+
+    async function unwrapMasterWithPin(pin) {
+      const secretBytes = fromHexGroups(deviceSecretHex);
+      const pinKey = await derivePinKey(pin, secretBytes, unb64(keyring.pin.salt), keyring.pin.iterations);
+      return unwrapBytes(keyring.pin, pinKey);
+    }
+
+    function lockVault() {
+      cryptoKey = null;
+      if (masterRaw) masterRaw.fill(0);   // xóa MasterKey khỏi RAM
+      masterRaw = null;
+      vaultIndex = { items: [] };
+      indexFileId = null;
+      objectUrls.forEach(u => URL.revokeObjectURL(u));
+      objectUrls = [];
+      $('media-grid').innerHTML = '';
+      $('unlock-pin').value = '';
+      showScreen('unlock');
+      toast('Đã khóa két. Dữ liệu giải mã đã xóa khỏi bộ nhớ.');
+    }
+
+    // ====== 7b. ĐỔI / ĐẶT LẠI MÃ PIN ======
+    // Chỉ bọc lại MasterKey bằng pinKey mới. Ảnh, video, index không bị đụng tới.
+    // recovery cũng không đổi — passphrase vẫn mở được két như cũ.
+    function showSetPin(mode) {
+      setPinMode = mode;
+      const changing = mode === 'change';
+      $('setpin-title').textContent = changing ? 'Đổi Mã PIN' : 'Đặt Mã PIN Mới';
+      $('setpin-old-section').classList.toggle('hidden', !changing);
+      $('btn-setpin-cancel').classList.toggle('hidden', !changing);
+      $('setpin-old').value = '';
+      $('setpin-new').value = '';
+      $('setpin-new2').value = '';
+      showScreen('setpin');
+      (changing ? $('setpin-old') : $('setpin-new')).focus();
+    }
+
+    function cancelSetPin() {
+      showScreen('vault');
+    }
+
+    async function applyNewPin() {
+      const oldPin = $('setpin-old').value;
+      const newPin = $('setpin-new').value;
+      const newPin2 = $('setpin-new2').value;
+
+      if (setPinMode === 'change' && !oldPin) return toast('Vui lòng nhập mã PIN hiện tại.');
+      if (newPin.length < MIN_PIN_LEN) return toast(`Mã PIN cần tối thiểu ${MIN_PIN_LEN} ký tự.`);
+      if (newPin !== newPin2) return toast('Hai lần nhập PIN mới không khớp.');
+
+      const btn = $('btn-setpin');
+      btn.disabled = true; btn.innerText = 'Đang lưu...';
+      const prevPin = keyring.pin;   // để rollback nếu upload hỏng
+      try {
+        if (setPinMode === 'change') {
+          try { await unwrapMasterWithPin(oldPin); }
+          catch { throw new Error('WRONG_OLD_PIN'); }
+        }
+
+        const secretBytes = fromHexGroups(deviceSecretHex);
+        const pinSalt = crypto.getRandomValues(new Uint8Array(16));
+        const pinKey = await derivePinKey(newPin, secretBytes, pinSalt, PBKDF2_ITERATIONS);
+        keyring.pin = {
+          salt: b64(pinSalt),
+          iterations: PBKDF2_ITERATIONS,
+          ...(await wrapBytes(masterRaw, pinKey))
+        };
+
+        try {
+          const bytes = new TextEncoder().encode(JSON.stringify(keyring));
+          await driveUpload(KEYRING_FILE_NAME, bytes, keyringFileId);
+        } catch (e) {
+          keyring.pin = prevPin;   // Drive vẫn giữ PIN cũ — bộ nhớ phải khớp, nếu không khóa lại là mất két
+          throw e;
+        }
+
+        if (setPinMode === 'reset') await loadVaultIndex();
+        showScreen('vault');
+        renderVaultGrid();
+        toast('✅ Đã đổi mã PIN. Ảnh và video không bị mã hóa lại.');
+      } catch (e) {
+        console.error(e);
+        toast(e.message === 'WRONG_OLD_PIN'
+          ? '❌ Mã PIN hiện tại không đúng. Chưa đổi gì cả.'
+          : 'Đổi PIN thất bại, mã PIN cũ vẫn dùng được: ' + e.message);
+      } finally {
+        btn.disabled = false; btn.innerText = '💾 Lưu mã PIN mới';
+      }
+    }
+
+    // ====== 8. INDEX (danh mục két, mã hóa, IV 12 bytes gắn đầu file) ======
+    async function loadVaultIndex() {
+      indexFileId = await driveFindInFolder(INDEX_FILE_NAME);
+      if (!indexFileId) { vaultIndex = { items: [] }; return; }
+      const buf = await driveDownload(indexFileId);
+      const iv = new Uint8Array(buf.slice(0, 12));
+      const plain = await decryptBytes(buf.slice(12), cryptoKey, iv);
+      vaultIndex = JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    async function saveVaultIndex() {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await encryptBytes(new TextEncoder().encode(JSON.stringify(vaultIndex)), cryptoKey, iv);
+      const combined = new Uint8Array(12 + ct.byteLength);
+      combined.set(iv, 0);
+      combined.set(new Uint8Array(ct), 12);
+      indexFileId = await driveUpload(INDEX_FILE_NAME, combined, indexFileId);
+    }
+
+    // ====== 9. THUMBNAIL (ảnh: scale bằng canvas; video: chụp frame thật) ======
+    function createThumbnail(file, maxW = 300) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const fallback = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = maxW; canvas.height = maxW;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#171717'; ctx.fillRect(0, 0, maxW, maxW);
+          ctx.font = '48px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(file.type.startsWith('video/') ? '🎬' : '🖼️', maxW / 2, maxW / 2);
+          canvas.toBlob(b => { URL.revokeObjectURL(url); resolve(b); }, 'image/jpeg', 0.7);
+        };
+
+        const drawToBlob = (source, w, h) => {
+          const scale = maxW / w;
+          const canvas = document.createElement('canvas');
+          canvas.width = maxW;
+          canvas.height = Math.max(1, Math.round(h * scale));
+          canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(b => {
+            URL.revokeObjectURL(url);
+            b ? resolve(b) : fallback();
+          }, 'image/jpeg', 0.7);
+        };
+
+        if (file.type.startsWith('video/')) {
+          const video = document.createElement('video');
+          video.muted = true; video.playsInline = true; video.preload = 'metadata';
+          const timer = setTimeout(fallback, 8000);
+          video.onloadeddata = () => { video.currentTime = Math.min(0.5, video.duration || 0); };
+          video.onseeked = () => {
+            clearTimeout(timer);
+            try { drawToBlob(video, video.videoWidth, video.videoHeight); }
+            catch (e) { fallback(); }
+          };
+          video.onerror = () => { clearTimeout(timer); fallback(); };
+          video.src = url;
+        } else {
+          const img = new Image();
+          img.onload = () => drawToBlob(img, img.width, img.height);
+          img.onerror = fallback;
+          img.src = url;
+        }
+      });
+    }
+
+    // ====== 10. UPLOAD & MÃ HÓA ======
+    async function handleFileUpload(event) {
+      const files = [...event.target.files];
+      event.target.value = '';
+      if (!files.length) return;
+
+      const progWrap = $('upload-progress'), progBar = $('upload-progress-bar'), progText = $('upload-progress-text');
+      progWrap.classList.remove('hidden');
+      let done = 0, failed = 0;
+
+      for (const file of files) {
+        progText.innerText = `Đang mã hóa & tải lên: ${file.name} (${done + 1}/${files.length})`;
+        progBar.value = done / files.length;
+        try {
+          if (file.size > MAX_FILE_MB * 1024 * 1024) {
+            toast(`Bỏ qua "${file.name}": vượt giới hạn ${MAX_FILE_MB}MB.`);
+            failed++; done++; continue;
+          }
+          const uid = Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+          const ivOrig = crypto.getRandomValues(new Uint8Array(12));
+          const ivThumb = crypto.getRandomValues(new Uint8Array(12));
+
+          const origCt = await encryptBytes(await file.arrayBuffer(), cryptoKey, ivOrig);
+          const origDriveId = await driveUpload(uid + '_orig.enc', new Uint8Array(origCt));
+
+          const thumbBlob = await createThumbnail(file);
+          const thumbCt = await encryptBytes(await thumbBlob.arrayBuffer(), cryptoKey, ivThumb);
+          const thumbDriveId = await driveUpload(uid + '_thumb.enc', new Uint8Array(thumbCt));
+
+          vaultIndex.items.push({
+            id: 'item_' + uid,
+            name: file.name,
+            mimeType: file.type,
+            size: file.size,
+            origDriveId, origIv: Array.from(ivOrig),
+            thumbDriveId, thumbIv: Array.from(ivThumb),
+            createdAt: new Date().toISOString()
+          });
+          await saveVaultIndex(); // lưu ngay sau từng file — đóng tab giữa chừng không mất mục đã xong
+        } catch (e) {
+          console.error(e);
+          failed++;
+          toast(`Lỗi với "${file.name}": ${e.message}`);
+        }
+        done++;
+      }
+      progBar.value = 1;
+      progWrap.classList.add('hidden');
+      renderVaultGrid();
+      toast(failed ? `Xong: ${done - failed} thành công, ${failed} lỗi.` : `✅ Đã mã hóa & lưu ${done} mục.`);
+    }
+
+    // ====== 11. HIỂN THỊ LƯỚI ======
+    function renderVaultGrid() {
+      const grid = $('media-grid');
+      grid.innerHTML = '';
+      objectUrls.forEach(u => URL.revokeObjectURL(u));
+      objectUrls = [];
+      $('vault-info').innerText = vaultIndex.items.length + ' mục bí mật';
+
+      [...vaultIndex.items].reverse().forEach(item => {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.innerHTML = '<span class="pulse">🔓 Đang giải mã...</span>';
+        grid.appendChild(cell);
+        decryptAndShowThumb(item, cell);
+      });
+    }
+
+    async function decryptAndShowThumb(item, cell) {
+      try {
+        const ct = await driveDownload(item.thumbDriveId);
+        const plain = await decryptBytes(ct, cryptoKey, new Uint8Array(item.thumbIv));
+        const objectUrl = URL.createObjectURL(new Blob([plain], { type: 'image/jpeg' }));
+        objectUrls.push(objectUrl);
+
+        cell.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = objectUrl;
+        const overlay = document.createElement('div');
+        overlay.className = 'overlay';
+        const fname = document.createElement('p');
+        fname.className = 'fname';
+        fname.textContent = item.name; // textContent — an toàn với tên file chứa ký tự đặc biệt
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.innerHTML =
+          `<button class="btn-primary" onclick="viewItem('${item.id}')">👁 Xem</button>` +
+          `<button class="btn-dark" onclick="downloadItem('${item.id}')">⬇ Tải</button>` +
+          `<button class="btn-danger" onclick="deleteItem('${item.id}')">🗑</button>`;
+        overlay.appendChild(fname);
+        overlay.appendChild(actions);
+        cell.appendChild(img);
+        cell.appendChild(overlay);
+      } catch (e) {
+        console.error(e);
+        cell.innerHTML = '<span class="muted red" style="font-size:11px">Lỗi giải mã</span>';
+      }
+    }
+
+    // ====== 12. XEM / TẢI / XÓA ======
+    async function decryptOriginal(item) {
+      const ct = await driveDownload(item.origDriveId);
+      const plain = await decryptBytes(ct, cryptoKey, new Uint8Array(item.origIv));
+      return new Blob([plain], { type: item.mimeType });
+    }
+
+    async function viewItem(itemId) {
+      const item = vaultIndex.items.find(i => i.id === itemId);
+      if (!item) return;
+      toast('Đang tải & giải mã: ' + item.name + '...');
+      try {
+        const blob = await decryptOriginal(item);
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        const box = $('modal-content');
+        box.innerHTML = item.mimeType.startsWith('video/')
+          ? `<video src="${url}" controls autoplay></video>`
+          : `<img src="${url}">`;
+        $('modal').classList.remove('hidden');
+      } catch (e) {
+        console.error(e);
+        toast('Lỗi giải mã file gốc: ' + e.message);
+      }
+    }
+
+    function closeModal() {
+      $('modal').classList.add('hidden');
+      $('modal-content').innerHTML = ''; // dừng video đang phát
+    }
+
+    async function downloadItem(itemId) {
+      const item = vaultIndex.items.find(i => i.id === itemId);
+      if (!item) return;
+      toast('Đang giải mã: ' + item.name + '...');
+      try {
+        const blob = await decryptOriginal(item);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = item.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      } catch (e) {
+        console.error(e);
+        toast('Lỗi giải mã file gốc: ' + e.message);
+      }
+    }
+
+    async function deleteItem(itemId) {
+      const item = vaultIndex.items.find(i => i.id === itemId);
+      if (!item) return;
+      if (!confirm(`Xóa vĩnh viễn "${item.name}" khỏi két sắt?`)) return;
+      try {
+        await driveDelete(item.origDriveId).catch(() => {});
+        await driveDelete(item.thumbDriveId).catch(() => {});
+        vaultIndex.items = vaultIndex.items.filter(i => i.id !== itemId);
+        await saveVaultIndex();
+        renderVaultGrid();
+        toast('Đã xóa: ' + item.name);
+      } catch (e) {
+        console.error(e);
+        toast('Lỗi khi xóa: ' + e.message);
+      }
+    }
+  </script>
+</body>
+</html>

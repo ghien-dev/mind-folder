@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dev-dist/
+
+# Local overrides — nơi credentials hay lọt vào nhất
+*.local
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+debug.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

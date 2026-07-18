@@ -1,0 +1,1275 @@
+/* ===== Két sắt & Explorer (bản lưu Google Drive) ===== */
+
+:root {
+  --vault: #b8860b;
+  --vault-bg: rgba(184, 134, 11, 0.12);
+  --vault-border: rgba(184, 134, 11, 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vault: #e0b341;
+    --vault-bg: rgba(224, 179, 65, 0.16);
+    --vault-border: rgba(224, 179, 65, 0.34);
+  }
+}
+
+.vault-icon {
+  color: var(--vault);
+  flex: none;
+}
+
+.folder-icon {
+  color: var(--accent);
+  flex: none;
+}
+
+/* ===== Màn hình cổng vào ===== */
+
+.screen {
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--bg);
+  padding: 24px;
+}
+
+.screen-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.screen-scroll {
+  display: block;
+  padding-top: 40px;
+  padding-bottom: 60px;
+}
+
+.screen-card {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--card-bg);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  padding: 32px 28px;
+  text-align: center;
+}
+
+.screen-card-wide {
+  max-width: 560px;
+  text-align: left;
+}
+
+.screen-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.screen-card h1 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.screen-lead {
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.screen-points {
+  text-align: left;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0 0 22px;
+  padding-left: 18px;
+}
+
+.screen-points code {
+  background: var(--segmented-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.screen-links {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.setup-section {
+  margin-bottom: 26px;
+}
+
+.setup-section h2 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.setup-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+
+.hint-warning {
+  background: var(--vault-bg);
+  border: 1px solid var(--vault-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+
+.hint-warning p + p,
+.hint-warning ul {
+  margin-top: 8px;
+}
+
+.hint-warning ul {
+  padding-left: 20px;
+}
+
+.hint-box {
+  background: var(--segmented-bg);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.migrate-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0 0 14px;
+  padding-left: 20px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.migrate-list .muted {
+  color: var(--text-secondary);
+  list-style: none;
+  margin-left: -20px;
+}
+
+/* ===== Màn hình PIN + bàn phím số ===== */
+
+.screen-card-setup {
+  max-width: 400px;
+  text-align: center;
+}
+
+.setup-heading {
+  font-size: 19px;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.pin-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pin-field .modal-input {
+  padding-right: 44px;
+}
+
+.pin-eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-top: -5px; /* bù cho margin-bottom của .modal-input */
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.65;
+}
+
+.pin-eye:hover {
+  opacity: 1;
+  background: var(--hover);
+}
+
+.pin-status {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: 8px;
+  margin: 4px 0 14px;
+}
+
+.pin-status.idle {
+  color: var(--text-secondary);
+  background: var(--segmented-bg);
+}
+
+.pin-status.ok {
+  color: #1a7f37;
+  background: rgba(52, 199, 89, 0.16);
+}
+
+.pin-status.bad {
+  color: var(--danger);
+  background: rgba(255, 59, 48, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  .pin-status.ok {
+    color: #4ade80;
+  }
+}
+
+.pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 4px 0 18px;
+}
+
+/* Phím dày, bo góc, có gờ dưới — cảm giác bấm như máy tính cầm tay */
+.pinpad-key {
+  height: 56px;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.12s ease;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.pinpad-key:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.pinpad-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0.12);
+}
+
+.pinpad-key:disabled {
+  opacity: 0.4;
+}
+
+.pinpad-key-fn {
+  font-size: 18px;
+  color: var(--text-secondary);
+  background: var(--segmented-bg);
+}
+
+.field-label {
+  display: block;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 14px 0 6px;
+}
+
+/* ===== Nút ===== */
+
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--segmented-bg);
+  font-size: 14px;
+  transition: filter 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-link {
+  background: none;
+  color: var(--accent);
+  padding: 6px 4px;
+}
+
+.btn-lg {
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ===== Modal ===== */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal {
+  background: var(--card-bg);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  padding: 24px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+
+.modal-narrow {
+  max-width: 380px;
+}
+
+.modal-title {
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.modal-sub {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 16px;
+}
+
+.modal-body {
+  color: var(--text);
+}
+
+.modal-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-content);
+  margin-bottom: 10px;
+  outline: none;
+}
+
+.modal-input:focus {
+  border-color: var(--accent);
+}
+
+.modal-textarea {
+  resize: vertical;
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+.pin-input {
+  text-align: center;
+  letter-spacing: 6px;
+  font-size: 18px;
+}
+
+.modal-error {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ===== Thẻ chọn loại thư mục ===== */
+
+.kind-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.kind-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-content);
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.kind-card:hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.kind-card-vault:hover {
+  border-color: var(--vault);
+  background: var(--vault-bg);
+}
+
+.kind-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.kind-desc {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ===== Cây thư mục ===== */
+
+.folder-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px 20px;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 0;
+  border-radius: 6px;
+  cursor: default;
+  user-select: none;
+}
+
+.tree-row:hover {
+  background: var(--hover);
+}
+
+.tree-row.selected {
+  background: var(--selected);
+}
+
+.tree-row.drag-over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tree-caret {
+  width: 16px;
+  flex: none;
+  color: var(--text-secondary);
+  transition: transform 0.15s ease;
+  font-size: 13px;
+}
+
+.tree-caret.open {
+  transform: rotate(90deg);
+}
+
+.tree-caret.invisible {
+  visibility: hidden;
+}
+
+/* Emoji của plugin trên dòng file — ép về đúng bề ngang của icon SVG thư mục,
+   nếu không mỗi loại note lại đẩy nhãn lệch đi một chút và cây trông răng cưa */
+.tree-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  flex: none;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Nút ＋ trên dòng đang chọn, sát mép phải sidebar */
+.tree-add {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 14px;
+  color: var(--accent);
+  background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.tree-add:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.tree-row {
+  position: relative;
+  padding-right: 30px;
+}
+
+/* ===== Đóng Két ===== */
+
+.close-vault-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 13px;
+  background: var(--vault-bg);
+  border: 1px solid var(--vault-border);
+  color: var(--vault);
+  white-space: nowrap;
+  flex: none;
+}
+
+.close-vault-btn:hover {
+  filter: brightness(1.08);
+}
+
+.close-vault-btn .vault-icon {
+  color: currentColor;
+}
+
+.close-vault-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--vault);
+  color: var(--bg-content);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ===== Két đang khoá ở khung trung tâm ===== */
+
+.vault-locked {
+  gap: 12px;
+}
+
+.vault-locked h2 {
+  font-size: 17px;
+}
+
+.vault-locked p {
+  max-width: 340px;
+}
+
+.vault-locked .btn {
+  margin-top: 6px;
+  min-width: 160px;
+}
+
+/* ===== Hộp thoại nhiều lựa chọn ===== */
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-item {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-content);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.choice-item:hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.choice-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.choice-desc {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* ===== Menu Tạo mới ===== */
+
+.create-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.create-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-content);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.create-card:hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.modal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.modal-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Hai lựa chọn trong hộp quản lý két — cùng dáng thẻ, xếp dọc thay vì lưới */
+.vault-action {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.vault-action.danger:hover {
+  border-color: var(--danger);
+}
+
+.vault-action.danger .create-name {
+  color: var(--danger);
+}
+
+.create-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  flex: none;
+  padding-top: 1px;
+}
+
+.create-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.create-text {
+  min-width: 0;
+}
+
+.create-name {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.create-desc {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.create-dropdown {
+  min-width: 210px;
+}
+
+.context-heading {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/*
+ * Phải đủ đặc hiệu để thắng `.context-item { display: block }` — quy tắc đó nằm
+ * sau trong file nên chỉ dùng `.create-row` thôi thì icon và tên rơi xuống hai dòng.
+ */
+.context-menu .create-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.create-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  flex: none;
+}
+
+.create-row-icon .create-emoji {
+  font-size: 16px;
+}
+
+/* ===== Breadcrumb ===== */
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.breadcrumb-part {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.breadcrumb-sep {
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.breadcrumb-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.breadcrumb-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.breadcrumb-btn.current {
+  color: var(--text);
+  font-weight: 500;
+  cursor: default;
+}
+
+/* ===== Khung nhìn thư mục ===== */
+
+.folder-view {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  /* Chừa chỗ dưới đáy để nút két nổi không đè lên hàng cuối cùng */
+  padding: 0 0 92px;
+}
+
+.folder-view-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg-content);
+  z-index: 5;
+}
+
+.folder-count {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.toolbar-btn.active {
+  background: var(--selected);
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  padding: 18px;
+}
+
+.item-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 10px 14px;
+  border-radius: 10px;
+  cursor: default;
+  user-select: none;
+  transition: background 0.12s ease;
+}
+
+.item-card:hover {
+  background: var(--hover);
+}
+
+.item-card.is-vault {
+  background: var(--vault-bg);
+}
+
+.item-card.drag-over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.item-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+}
+
+.item-emoji {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.item-card-name {
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.35;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.item-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.item-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 41px;
+  background: var(--bg-content);
+}
+
+.item-row {
+  cursor: default;
+  user-select: none;
+}
+
+.item-row:hover {
+  background: var(--hover);
+}
+
+.item-row.is-vault {
+  background: var(--vault-bg);
+}
+
+.item-row.drag-over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.item-row td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.item-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.item-row-actions {
+  width: 44px;
+  text-align: right;
+}
+
+/* ===== Nút két nổi (góc dưới phải vùng nội dung) ===== */
+
+/*
+ * Dùng `position: fixed` chứ không `absolute`: .folder-view là vùng cuộn, absolute
+ * sẽ neo nút vào đáy NỘI DUNG nên nó trôi mất khi cuộn lên đầu danh sách dài.
+ */
+.vault-fab {
+  position: fixed;
+  right: 26px;
+  bottom: 26px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--border);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.vault-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--border);
+}
+
+/* Đang là Két sắt → tô màu két, để phân biệt ngay với thư mục thường */
+.vault-fab.is-vault {
+  color: var(--vault);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 1.5px var(--vault);
+}
+
+.vault-fab:disabled {
+  opacity: 0.4;
+  transform: none;
+}
+
+/* ===== Menu ngữ cảnh ===== */
+
+.context-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 190px;
+  background: var(--card-bg);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+  padding: 5px;
+}
+
+.context-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.context-item:hover {
+  background: var(--hover);
+}
+
+.context-item.danger {
+  color: var(--danger);
+}
+
+.context-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 5px 0;
+}
+
+.context-rename {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+}
+
+.context-rename input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-content);
+  outline: none;
+}
+
+/* ===== Dãy công cụ ở header ===== */
+
+.header-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.tool-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.tool-btn:hover {
+  background: var(--hover);
+}
+
+/* Empty state: thư mục rỗng bấm được */
+.empty-create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 16px;
+  color: var(--accent);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.empty-create:hover {
+  background: var(--hover);
+  transform: scale(1.04);
+}
+
+.empty-create:active {
+  transform: scale(0.98);
+}
+
+/*
+ * Chấm trạng thái đồng bộ, nằm đè lên góc bánh răng. Ở trạng thái bình thường nó
+ * TÀNG HÌNH: "đã lưu xong" là mặc định, hiện một chấm cho nó chỉ dạy người dùng bỏ
+ * qua chấm đó — rồi họ bỏ qua luôn cả lúc nó chuyển đỏ.
+ */
+.tool-btn {
+  position: relative;
+  color: var(--text-secondary);
+}
+
+.tool-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--card-bg);
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.tool-btn.sync-saving .tool-badge {
+  background: var(--accent);
+  animation: sync-pulse 1.1s ease-in-out infinite;
+}
+
+.tool-btn.sync-offline .tool-badge {
+  background: #ff9f0a;
+}
+
+.tool-btn.sync-error .tool-badge {
+  background: var(--danger);
+}
+
+@keyframes sync-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.floating-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 160;
+  width: 260px;
+  background: var(--card-bg);
+  border-radius: 12px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  padding: 6px;
+}
+
+.floating-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+
+.floating-item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.floating-item:disabled {
+  opacity: 0.5;
+}
+
+.floating-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  font-size: 17px;
+  flex: none;
+}
+
+.floating-name {
+  display: block;
+  font-size: 13.5px;
+}
+
+.floating-desc {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 1px;
+}
+
+.floating-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 5px 8px;
+}
+
+.floating-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34c759;
+  flex: none;
+}
+
+.status-dot.status-saving {
+  background: var(--accent);
+}
+
+.status-dot.status-offline {
+  background: #ff9f0a;
+}
+
+.status-dot.status-error {
+  background: var(--danger);
+}
+
+.status-error {
+  width: 100%;
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.note-title-static {
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== Mobile ===== */
+
+@media (max-width: 720px) {
+  .kind-cards,
+  .create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Header hẹp: bỏ chữ, giữ icon để không đè lên breadcrumb */
+  .close-vault-btn span:not(.close-vault-count) {
+    display: none;
+  }
+
+  .item-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    padding: 12px;
+  }
+
+  /* Menu neo theo nút nên trên màn hẹp phải kéo rộng ra mép trái */
+  .floating-menu {
+    width: min(260px, calc(100vw - 28px));
+    right: -6px;
+  }
+
+  .screen-card {
+    padding: 26px 20px;
+  }
+}
+
+.floating-item.danger .floating-name {
+  color: var(--danger);
+}
