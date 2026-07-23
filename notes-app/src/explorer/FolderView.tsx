@@ -2,13 +2,77 @@ import { useState } from 'react'
 import { useAppState } from '../store'
 import { listChildren } from '../repo'
 import { moveNodeWithGate } from '../actions'
-import { type AnyNode } from '../drive/manifest'
+import { TRASH_ID, type AnyNode } from '../drive/manifest'
 import { displayName, displayNoteType } from '../crypto/node'
 import { getPlugin } from '../plugins/registry'
-import { VaultIcon, FolderIcon, EmptyFolderIcon } from './VaultIcon'
-import { VaultFab } from './VaultFab'
+import { VaultIcon, FolderIcon, EmptyFolderIcon, TrashIcon } from './VaultIcon'
 
 type ViewMode = 'grid' | 'list'
+
+/** `manual` = đúng thứ tự người dùng đã kéo-thả; các khoá còn lại là sắp xếp theo cột */
+type SortKey = 'manual' | 'name' | 'type' | 'created' | 'updated'
+type SortDir = 'asc' | 'desc'
+interface Sort {
+  key: SortKey
+  dir: SortDir
+}
+
+const SORT_STORE = 'polynote:sort'
+
+function loadSort(): Sort {
+  try {
+    const raw = localStorage.getItem(SORT_STORE)
+    if (raw) return JSON.parse(raw) as Sort
+  } catch {
+    // localStorage hỏng hoặc JSON rác — sắp xếp không đáng để làm sập màn hình
+  }
+  return { key: 'manual', dir: 'asc' }
+}
+
+/** Nhãn loại của một mục — dùng cho cả cột "Loại" lẫn việc sắp xếp theo cột đó */
+function typeLabelOf(node: AnyNode, noteType: string): string {
+  if (node.vault) return node.type === 'folder' ? 'Két sắt' : 'Ghi chú (Két sắt)'
+  if (node.type === 'folder') return 'Thư mục'
+  return getPlugin(noteType)?.name ?? 'Ghi chú'
+}
+
+/**
+ * Sắp xếp để HIỂN THỊ. Không đụng gì tới `order` đã lưu — đây là cách nhìn, còn thứ
+ * tự thật vẫn nguyên, nên tắt sắp xếp đi là thấy lại đúng cây mình đã kéo-thả.
+ */
+function sortItems(
+  items: AnyNode[],
+  sort: Sort,
+  metaCache: Record<string, { name: string; noteType?: string }>,
+): AnyNode[] {
+  if (sort.key === 'manual') return items
+
+  const sign = sort.dir === 'asc' ? 1 : -1
+  const name = (n: AnyNode) => displayName(n, metaCache[n.id])
+
+  return [...items].sort((a, b) => {
+    let cmp = 0
+    switch (sort.key) {
+      case 'name':
+        cmp = name(a).localeCompare(name(b), 'vi')
+        break
+      case 'type':
+        cmp = typeLabelOf(a, displayNoteType(a, metaCache[a.id])).localeCompare(
+          typeLabelOf(b, displayNoteType(b, metaCache[b.id])),
+          'vi',
+        )
+        break
+      case 'created':
+        cmp = a.createdAt - b.createdAt
+        break
+      case 'updated':
+        cmp = a.updatedAt - b.updatedAt
+        break
+    }
+    // Hoà thì rơi về tên, để danh sách không tự đổi chỗ giữa các lần render
+    return (cmp || name(a).localeCompare(name(b), 'vi')) * sign
+  })
+}
 
 /** Khung nhìn trung tâm kiểu Explorer: nội dung của thư mục đang chọn */
 export function FolderView({
@@ -33,14 +97,33 @@ export function FolderView({
   const [mode, setMode] = useState<ViewMode>(
     () => (localStorage.getItem('polynote:viewmode') as ViewMode) || 'grid',
   )
+  const [sort, setSortState] = useState<Sort>(loadSort)
   const folder = state.manifest.nodes[folderId]
   const locked = !!folder?.vault && !state.vaultKeys[folderId]
-  const items = locked ? [] : listChildren(folderId)
 
   const setViewMode = (m: ViewMode) => {
     setMode(m)
     localStorage.setItem('polynote:viewmode', m)
   }
+
+  const setSort = (s: Sort) => {
+    setSortState(s)
+    localStorage.setItem(SORT_STORE, JSON.stringify(s))
+  }
+
+  /**
+   * Bấm một cột: tăng dần → giảm dần → trở về thứ tự thủ công.
+   *
+   * Có đường quay lại `manual` vì thứ tự kéo-thả là dữ liệu người dùng tự đặt; khoá
+   * cứng màn hình vào một cột sẽ khiến công sức sắp xếp đó không còn xem lại được.
+   */
+  const cycleSort = (key: SortKey) => {
+    if (sort.key !== key) setSort({ key, dir: 'asc' })
+    else if (sort.dir === 'asc') setSort({ key, dir: 'desc' })
+    else setSort({ key: 'manual', dir: 'asc' })
+  }
+
+  const items = locked ? [] : sortItems(listChildren(folderId), sort, state.metaCache)
 
   const open = (node: AnyNode) =>
     node.type === 'folder' ? onOpenFolder(node.id) : onOpenFile(node.id)
@@ -49,13 +132,19 @@ export function FolderView({
   if (locked) {
     return (
       <div className="folder-view">
+        {/* Két khoá hiện y như một thư mục trống: biểu tượng ở giữa CHÍNH LÀ nút mở.
+            Không đập hộp thoại passphrase vào mặt người dùng ngay lúc họ bước vào —
+            họ phải chủ động bấm thì việc hỏi mật khẩu mới là thứ họ yêu cầu. */}
         <div className="empty-state vault-locked">
-          <VaultIcon size={64} />
-          <h2>Két sắt đang khoá</h2>
-          <p>Nhập passphrase của két này để xem nội dung bên trong.</p>
-          <button className="btn btn-primary" onClick={() => onUnlock(folderId)}>
-            Mở khoá
+          <button
+            className="empty-create"
+            title="Bấm để mở Két sắt này"
+            onClick={() => onUnlock(folderId)}
+          >
+            <VaultIcon size={64} />
           </button>
+          <h2>Két sắt đang khoá</h2>
+          <p>Bấm vào biểu tượng để nhập passphrase và xem nội dung bên trong.</p>
         </div>
       </div>
     )
@@ -85,16 +174,24 @@ export function FolderView({
       </div>
 
       {items.length === 0 ? (
-        <div className="empty-state">
-          <button
-            className="empty-create"
-            title="Tạo mục mới trong thư mục này"
-            onClick={() => onCreate(folderId)}
-          >
-            <EmptyFolderIcon />
-          </button>
-          <p>Thư mục trống — bấm vào biểu tượng để thêm mục mới</p>
-        </div>
+        folderId === TRASH_ID ? (
+          // Thùng rác rỗng KHÔNG mời tạo mục mới — không ai vào thùng rác để thêm gì
+          <div className="empty-state">
+            <TrashIcon size={72} />
+            <p>Thùng rác trống</p>
+          </div>
+        ) : (
+          <div className="empty-state">
+            <button
+              className="empty-create"
+              title="Tạo mục mới trong thư mục này"
+              onClick={() => onCreate(folderId)}
+            >
+              <EmptyFolderIcon />
+            </button>
+            <p>Thư mục trống — bấm vào biểu tượng để thêm mục mới</p>
+          </div>
+        )
       ) : mode === 'grid' ? (
         <div className="item-grid">
           {items.map((node) => (
@@ -114,10 +211,10 @@ export function FolderView({
         <table className="item-table">
           <thead>
             <tr>
-              <th>Tên</th>
-              <th>Loại</th>
-              <th>Sửa lúc</th>
-              <th />
+              <SortHeader label="Tên" col="name" sort={sort} onSort={cycleSort} />
+              <SortHeader label="Loại" col="type" sort={sort} onSort={cycleSort} />
+              <SortHeader label="Tạo lúc" col="created" sort={sort} onSort={cycleSort} />
+              <SortHeader label="Cập nhật lúc" col="updated" sort={sort} onSort={cycleSort} />
             </tr>
           </thead>
           <tbody>
@@ -136,9 +233,41 @@ export function FolderView({
           </tbody>
         </table>
       )}
-
-      <VaultFab folderId={folderId} />
     </div>
+  )
+}
+
+/** Ô tiêu đề bấm được. Mũi tên chỉ hiện ở cột đang sắp xếp — cột nào cũng đeo một
+ *  mũi tên mờ thì không còn đọc ra được cái nào đang có hiệu lực. */
+function SortHeader({
+  label,
+  col,
+  sort,
+  onSort,
+}: {
+  label: string
+  col: SortKey
+  sort: Sort
+  onSort: (key: SortKey) => void
+}) {
+  const active = sort.key === col
+  return (
+    <th className={`item-th${active ? ' sorted' : ''}`}>
+      <button
+        className="item-th-btn"
+        title={
+          active && sort.dir === 'asc'
+            ? `Sắp theo ${label}, giảm dần`
+            : active
+              ? 'Bỏ sắp xếp, trở về thứ tự bạn tự đặt'
+              : `Sắp theo ${label}, tăng dần`
+        }
+        onClick={() => onSort(col)}
+      >
+        {label}
+        {active && <span className="item-th-arrow">{sort.dir === 'asc' ? '▲' : '▼'}</span>}
+      </button>
+    </th>
   )
 }
 
@@ -171,12 +300,12 @@ function useDragHandlers(node: AnyNode) {
   }
 }
 
-/** Icon két chỉ dành cho mục TỰ NÓ là Két sắt — mục bên trong két vẫn giữ icon riêng */
-function itemIcon(node: AnyNode, size: number, unlocked: boolean) {
-  if (node.vault) return <VaultIcon size={size} open={unlocked} />
+/** Icon thật của mục — kể cả khi mục đó là Két sắt, icon không đổi. Cảm giác
+ *  "đây là két" đến từ khung bao quanh (`.item-card.is-vault` / `.item-row.is-vault`),
+ *  không phải từ việc đổi hay phóng to icon. */
+function itemIcon(node: AnyNode, size: number) {
   if (node.type === 'folder') return <FolderIcon size={size} />
-  const plugin = getPlugin(node.noteType)
-  return <span className="item-emoji">{plugin?.icon ?? '📄'}</span>
+  return <span className="item-emoji">{getPlugin(node.noteType)?.icon ?? '📄'}</span>
 }
 
 function ItemCard({
@@ -195,13 +324,15 @@ function ItemCard({
   const unlocked = !node.vault || !!vaultKeys[node.id]
   return (
     <div
-      className={`item-card${node.vault ? ' is-vault' : ''}${dragOver ? ' drag-over' : ''}`}
+      className={`item-card${node.vault ? ' is-vault' : ''}${
+        node.vault && !unlocked ? ' is-locked' : ''
+      }${dragOver ? ' drag-over' : ''}`}
       onDoubleClick={onOpen}
       onClick={onOpen}
       onContextMenu={onContextMenu}
       {...props}
     >
-      <div className="item-card-icon">{itemIcon(node, 34, unlocked)}</div>
+      <div className="item-card-icon">{itemIcon(node, 34)}</div>
       <div className="item-card-name">{metaName}</div>
     </div>
   )
@@ -222,28 +353,23 @@ function ItemRow({
   const { dragOver, props } = useDragHandlers(node)
   const noteType = displayNoteType(node, metaCache[node.id])
   const unlocked = !node.vault || !!vaultKeys[node.id]
-  const typeLabel = node.vault
-    ? node.type === 'folder'
-      ? 'Két sắt'
-      : 'Ghi chú (Két sắt)'
-    : node.type === 'folder'
-      ? 'Thư mục'
-      : (getPlugin(noteType)?.name ?? 'Ghi chú')
 
   return (
     <tr
-      className={`item-row${node.vault ? ' is-vault' : ''}${dragOver ? ' drag-over' : ''}`}
+      className={`item-row${node.vault ? ' is-vault' : ''}${
+        node.vault && !unlocked ? ' is-locked' : ''
+      }${dragOver ? ' drag-over' : ''}`}
       onClick={onOpen}
       onContextMenu={onContextMenu}
       {...props}
     >
       <td className="item-row-name">
-        {itemIcon(node, 18, unlocked)}
+        {itemIcon(node, 18)}
         <span>{metaName}</span>
       </td>
-      <td>{typeLabel}</td>
+      <td>{typeLabelOf(node, noteType)}</td>
+      <td>{new Date(node.createdAt).toLocaleString('vi-VN')}</td>
       <td>{new Date(node.updatedAt).toLocaleString('vi-VN')}</td>
-      <td className="item-row-actions" />
     </tr>
   )
 }

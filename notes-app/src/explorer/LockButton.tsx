@@ -18,39 +18,48 @@ import { VaultIcon } from './VaultIcon'
 import { VaultSecretDialog, type VaultCredentials } from './VaultSecretDialog'
 
 /**
- * Nút lớn ở góc dưới bên phải vùng nội dung — chỗ duy nhất để đặt/gỡ/đổi mật khẩu.
+ * Nút "Khoá / Mở khoá" trên thanh công cụ — đặt hoặc gỡ mật khẩu cho mục ĐANG chọn.
  *
- * Trước đây mỗi hàng thư mục và file đều mang một icon "biến thành Két sắt". Nó
- * biến một thao tác hiếm và không đảo ngược dễ dàng thành thứ nằm ngay dưới con
- * trỏ ở mọi hàng, và làm rối phần nhìn của danh sách. Giờ nó thuộc về THƯ MỤC ĐANG
- * MỞ: mật khẩu là thuộc tính của két, không phải của từng mục bên trong.
+ * File và thư mục cư xử như nhau: một file giờ cũng chứa được mục con, nên bản chất
+ * nó là một thư mục có nội dung — đặt mật khẩu lên nó biến chính nó (và mọi thứ bên
+ * trong) thành Két sắt. Toàn bộ tầng mã hoá (encryptSubtree/decryptSubtree) vốn đã
+ * làm việc theo node id nên không phân biệt file hay thư mục.
  */
-export function VaultFab({ folderId }: { folderId: string }) {
+export function LockButton({ nodeId }: { nodeId: string }) {
   const { manifest, metaCache, vaultKeys } = useAppState()
-  const folder = manifest.nodes[folderId]
+  const node = manifest.nodes[nodeId]
   const [manage, setManage] = useState(false)
   const [askSecret, setAskSecret] = useState(false)
   const [changing, setChanging] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  if (!folder || folderId === ROOT_ID) return null
+  // Thư mục gốc không khoá được — nó là chính cái cây
+  if (!node || nodeId === ROOT_ID) {
+    return (
+      <button className="tool-item" disabled title="Không thể đặt mật khẩu cho thư mục gốc">
+        <VaultIcon size={20} />
+        <span className="tool-item-label">Đặt mật khẩu</span>
+      </button>
+    )
+  }
 
-  const isVault = !!folder.vault
-  const name = displayName(folder, metaCache[folderId])
+  const isVault = !!node.vault
+  const name = displayName(node, metaCache[nodeId])
+  const kindWord = node.type === 'file' ? 'file' : 'thư mục'
   /** Sắp thành két CON: nhánh này đang nằm trong một két khác */
-  const nested = !isVault && isInVault(manifest, folderId)
+  const nested = !isVault && isInVault(manifest, nodeId)
+  const unlocked = isVault && !!vaultKeys[nodeId]
 
-  /** Thư mục thường → đặt mật khẩu, biến thành Két sắt */
+  /** Mục thường → đặt mật khẩu, biến thành Két sắt */
   const startCreate = async () => {
     const ok = await confirmDialog(
       `Đặt mật khẩu cho «${name}»?`,
       nested
-        ? 'Thư mục này đang nằm trong một Két sắt khác. Đặt mật khẩu ở đây sẽ biến nó thành KÉT CON: nội dung bên trong được mã hoá lại bằng passphrase riêng, và mở được két cha sẽ không còn đủ để đọc nó.'
-        : 'Thư mục này sẽ thành Két sắt: toàn bộ nội dung bên trong được mã hoá, và mặc định nó bị ẩn khỏi màn hình cho tới khi bạn bật hiện Két sắt.',
+        ? `${kindWord === 'file' ? 'File' : 'Thư mục'} này đang nằm trong một Két sắt khác. Đặt mật khẩu ở đây sẽ biến nó thành KÉT CON: nội dung bên trong được mã hoá lại bằng passphrase riêng, và mở được két cha sẽ không còn đủ để đọc nó.`
+        : `${kindWord === 'file' ? 'File' : 'Thư mục'} này sẽ thành Két sắt: toàn bộ nội dung bên trong được mã hoá, và mặc định nó bị ẩn khỏi màn hình cho tới khi bạn bật hiện Két sắt.`,
       { confirmLabel: 'Đặt mật khẩu' },
     )
     if (!ok) return
-    // PIN ở đây là cổng cho thao tác nâng cao, hỏi TRƯỚC khi cho gõ passphrase
     if (!(await requirePin(`Xác nhận để biến «${name}» thành Két sắt`))) return
     setAskSecret(true)
   }
@@ -62,27 +71,19 @@ export function VaultFab({ folderId }: { folderId: string }) {
     setBusy(true)
     try {
       const { secret, key } = await createVaultSecret(creds.passphrase, creds.hint, pin)
-      await encryptSubtree(folderId, { secret, key })
+      await encryptSubtree(nodeId, { secret, key })
     } finally {
       setBusy(false)
     }
     await announceNewVault()
   }
 
-  /**
-   * Xoá mật khẩu — chỉ cần passphrase HIỆN TẠI, không hỏi PIN.
-   *
-   * PIN là cổng giao diện, passphrase mới là thứ thực sự chứng minh quyền sở hữu
-   * két. Ai đã gõ đúng passphrase thì thêm một lớp PIN không tăng thêm gì.
-   */
   const removePassword = async (current: string): Promise<string | null> => {
-    if (!folder.vault) return 'Thư mục này không phải Két sắt'
-    if (!(await unlockVaultSecret(folder.vault, current))) return 'Passphrase không đúng'
+    if (!node.vault) return 'Mục này không phải Két sắt'
+    if (!(await unlockVaultSecret(node.vault, current))) return 'Passphrase không đúng'
 
     setManage(false)
-    // Két con thì gỡ xong nội dung KHÔNG lộ ra ngoài — nó rơi về khoá của két cha.
-    // Nói đúng chuyện đó, đừng doạ người dùng bằng cảnh báo không đúng tình huống.
-    const outer = contentVaultOf(manifest, folder.parentId)
+    const outer = contentVaultOf(manifest, node.parentId)
     const ok = await confirmDialog(
       `Xoá mật khẩu của «${name}»?`,
       outer
@@ -94,7 +95,7 @@ export function VaultFab({ folderId }: { folderId: string }) {
 
     setBusy(true)
     try {
-      await decryptSubtree(folderId)
+      await decryptSubtree(nodeId)
     } finally {
       setBusy(false)
     }
@@ -106,35 +107,37 @@ export function VaultFab({ folderId }: { folderId: string }) {
     next: string,
     hint: string,
   ): Promise<string | null> => {
-    if (!folder.vault) return 'Thư mục này không phải Két sắt'
+    if (!node.vault) return 'Mục này không phải Két sắt'
     const pin = getState().sessionPin
     if (!pin) return 'Phiên đã hết hạn, hãy mở lại app'
 
-    // rewrap trả null khi passphrase cũ sai — không cần kiểm tra riêng trước đó
-    const rewrapped = await rewrapVaultSecret(folder.vault, current, next)
+    const rewrapped = await rewrapVaultSecret(node.vault, current, next)
     if (!rewrapped) return 'Passphrase hiện tại không đúng'
 
     const withHint = await setVaultHint(rewrapped, hint, pin)
-    setVaultSecret(folderId, withHint)
+    setVaultSecret(nodeId, withHint)
     setChanging(false)
     setManage(false)
     return null
   }
 
-  const unlocked = isVault && !!vaultKeys[folderId]
-
   return (
     <>
       <button
-        className={`vault-fab${isVault ? ' is-vault' : ''}`}
-        title={isVault ? 'Quản lý mật khẩu Két sắt' : 'Đặt mật khẩu cho thư mục này'}
+        className={`tool-item${isVault ? ' is-vault' : ''}`}
+        title={
+          isVault
+            ? `Đổi hoặc xoá mật khẩu Két sắt «${name}» — cần passphrase hiện tại`
+            : `Đặt mật khẩu cho ${kindWord} «${name}», biến thành Két sắt — cần mã PIN toàn cục`
+        }
         disabled={busy}
         onClick={() => (isVault ? setManage(true) : void startCreate())}
       >
-        <VaultIcon size={30} open={!isVault || unlocked} />
+        <VaultIcon size={20} open={isVault && unlocked} />
+        <span className="tool-item-label">{isVault ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</span>
       </button>
 
-      {manage && folder.vault && (
+      {manage && node.vault && (
         <ManageDialog
           vaultName={name}
           onClose={() => setManage(false)}
@@ -143,7 +146,7 @@ export function VaultFab({ folderId }: { folderId: string }) {
         />
       )}
 
-      {changing && folder.vault && (
+      {changing && node.vault && (
         <ChangePassphraseDialog
           vaultName={name}
           onCancel={() => setChanging(false)}
@@ -214,8 +217,8 @@ function ManageDialog({
           <span>
             <span className="create-name">Xoá mật khẩu</span>
             <span className="create-desc">
-              Giải mã toàn bộ nội dung và biến két về thư mục thường. Sau đó dữ liệu nằm dạng thường
-              trên Google Drive.
+              Giải mã toàn bộ nội dung và biến két về mục thường. Sau đó dữ liệu nằm dạng thường trên
+              Google Drive.
             </span>
           </span>
         </button>

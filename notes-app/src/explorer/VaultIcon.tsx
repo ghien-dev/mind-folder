@@ -100,6 +100,90 @@ export function EmptyFolderIcon({ size = 84 }: { size?: number }) {
   )
 }
 
+/** Thùng rác — thùng có nắp và hai vạch dọc, đọc ra ngay ở cỡ 16px */
+export function TrashIcon({ size = 20, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`trash-icon ${className}`}
+      aria-hidden="true"
+    >
+      {/* nắp + quai */}
+      <path
+        d="M3.5 6.5h17M9.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v1.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      {/* thân thùng, hơi thuôn xuống đáy */}
+      <path
+        d="M5.5 6.5l.9 12.1A1.9 1.9 0 0 0 8.3 20.5h7.4a1.9 1.9 0 0 0 1.9-1.9l.9-12.1"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 10.5v6M14 10.5v6"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.75"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Ổ khoá nhỏ — dùng làm đinh tán ở bốn góc khung Két sắt.
+ *
+ * Vẽ đặc chứ không viền rỗng như VaultIcon: ở cỡ 14px, nét viền 1.6 sẽ nhoè thành
+ * một vệt xám không đọc ra hình gì. Đây là chi tiết trang trí, phải nhận ra được
+ * bằng cái nhìn lướt hoặc thà bỏ đi còn hơn.
+ */
+export function PadlockIcon({ size = 14, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`padlock-icon ${className}`}
+      aria-hidden="true"
+    >
+      {/* quai khoá */}
+      <path
+        d="M8 10V7.5a4 4 0 0 1 8 0V10"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* thân khoá */}
+      <rect x="4.5" y="10" width="15" height="10.5" rx="2.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+/**
+ * Bốn ổ khoá ở bốn góc khung Két sắt bên màn hình chính.
+ *
+ * Chỉ là trang trí nên `aria-hidden` và không nhận chuột: người dùng bàn phím đã có
+ * đường dẫn breadcrumb nói rõ mình đang ở trong két nào, nghe thêm bốn lần "ổ khoá"
+ * là nhiễu chứ không phải thông tin.
+ */
+export function VaultFrameRivets() {
+  return (
+    <div className="vault-rivets" aria-hidden="true">
+      <PadlockIcon className="vault-rivet vault-rivet-tl" />
+      <PadlockIcon className="vault-rivet vault-rivet-tr" />
+      <PadlockIcon className="vault-rivet vault-rivet-bl" />
+      <PadlockIcon className="vault-rivet vault-rivet-br" />
+    </div>
+  )
+}
+
 /** Icon thư mục thường, để hai loại đứng cạnh nhau trong cùng một ngôn ngữ hình ảnh */
 export function FolderIcon({ size = 20, className = '' }: { size?: number; className?: string }) {
   return (

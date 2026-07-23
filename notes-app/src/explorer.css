@@ -4,6 +4,13 @@
   --vault: #b8860b;
   --vault-bg: rgba(184, 134, 11, 0.12);
   --vault-border: rgba(184, 134, 11, 0.32);
+  /* Gờ kim loại: sáng hắt lên mép trên, tối đổ bóng xuống mép dưới — cùng một
+     cặp token dùng lại ở mọi khung két nhỏ để ánh sáng "chiếu" nhất quán một
+     hướng, như cùng một nguồn sáng duy nhất rọi vào mọi tấm đồng trong app */
+  --vault-hi: rgba(255, 255, 255, 0.4);
+  --vault-sh: rgba(0, 0, 0, 0.2);
+  /* Vệt chải kim loại rất mờ, chỉ dùng ở khung đủ rộng (thẻ lưới) */
+  --vault-hatch: rgba(0, 0, 0, 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -11,6 +18,9 @@
     --vault: #e0b341;
     --vault-bg: rgba(224, 179, 65, 0.16);
     --vault-border: rgba(224, 179, 65, 0.34);
+    --vault-hi: rgba(255, 255, 255, 0.18);
+    --vault-sh: rgba(0, 0, 0, 0.5);
+    --vault-hatch: rgba(0, 0, 0, 0.22);
   }
 }
 
@@ -21,6 +31,13 @@
 
 .folder-icon {
   color: var(--accent);
+  flex: none;
+}
+
+/* Thùng rác cố tình xám: nó là chỗ chứa thứ bỏ đi, không đáng tranh sự chú ý với
+   các thư mục đang dùng */
+.trash-icon {
+  color: var(--text-secondary);
   flex: none;
 }
 
@@ -365,6 +382,12 @@
   max-width: 380px;
 }
 
+/* Hộp thoại nhận focus để bắt phím; viền focus đã nằm trên thẻ đang chọn rồi */
+.modal:focus,
+.modal:focus-visible {
+  outline: none;
+}
+
 .modal-title {
   font-size: 17px;
   display: flex;
@@ -382,6 +405,9 @@
 
 .modal-body {
   color: var(--text);
+  /* pre-line để tách đoạn bằng \n\n được: vài hộp xác nhận có một lời cảnh báo riêng
+     cần đứng tách khỏi phần mô tả, dồn hết vào một khối chữ thì không ai đọc tới nó */
+  white-space: pre-line;
 }
 
 .modal-input {
@@ -484,6 +510,40 @@
   user-select: none;
 }
 
+/*
+ * Khung bao quanh một Két sắt trong cây.
+ *
+ * Đặt trên .tree-branch — cái đã chứa sẵn cả dòng của két lẫn toàn bộ dòng con — nên
+ * lúc bung ra khung tự cao lên ôm hết mà không cần đo hay tính chiều cao. Đây là lý
+ * do duy nhất khiến .tree-branch tồn tại như một thẻ riêng.
+ */
+.tree-branch.is-vault {
+  position: relative;
+  margin: 4px 2px;
+  border: 1px solid var(--vault-border);
+  border-radius: 9px;
+  background: var(--vault-bg);
+  /* Gờ sáng/tối mép trên-dưới: viền không còn là một nét kẻ phẳng mà có độ nổi
+     nhẹ, như đang nhìn vào cạnh vát của một tấm kim loại chứ không phải giấy */
+  box-shadow:
+    inset 0 1px 0 var(--vault-hi),
+    inset 0 -1px 0 var(--vault-sh);
+}
+
+/* Bung ra thì viền đậm hơn: ranh giới "trong két / ngoài két" lúc này mới thật sự
+   phải đọc được, vì bên trong đã có nội dung */
+.tree-branch.is-vault.is-open {
+  border-color: var(--vault);
+  padding-bottom: 4px;
+}
+
+/* Két khoá: viền đứt như một cánh cửa chưa mở, và gờ sáng biến mất — không có gì
+   để phản chiếu ánh sáng khi cửa còn đóng kín */
+.tree-branch.is-vault.is-locked {
+  border-style: dashed;
+  box-shadow: none;
+}
+
 .tree-row:hover {
   background: var(--hover);
 }
@@ -492,9 +552,43 @@
   background: var(--selected);
 }
 
-.tree-row.drag-over {
+/* Thả thẳng lên dòng = cho vào bên trong nó */
+.tree-row.drop-into {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/*
+ * Thả vào khe giữa hai dòng = thành anh em.
+ *
+ * Vạch chỉ báo TUYỆT ĐỐI không được làm xê dịch bố cục. Bản trước chừa một khoảng
+ * trống thật (margin) và nó nhấp nháy liên tục ở mép trên: mở khoảng trống ra thì
+ * chính cái dòng đang trỏ bị đẩy xuống, con trỏ rơi ra ngoài nó, lớp bị gỡ, dòng
+ * nhảy về chỗ cũ, con trỏ lại trúng nó — một vòng lặp vô tận. Mép dưới thì không
+ * sao vì margin-bottom không đẩy chính dòng đó đi.
+ *
+ * Vạch vẽ đúng trên ranh giới hai dòng nên "dưới A" và "trên B" trông y hệt nhau —
+ * đúng như ý nghĩa của chúng: cùng một chỗ chèn.
+ */
+.tree-row.drop-before::before,
+.tree-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg-content);
+  z-index: 2;
+}
+
+.tree-row.drop-before::before {
+  top: -1px;
+}
+
+.tree-row.drop-after::after {
+  bottom: -1px;
 }
 
 .tree-caret {
@@ -531,6 +625,18 @@
   white-space: nowrap;
 }
 
+.tree-label-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--accent);
+  background: var(--bg-content);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
 /* Nút ＋ trên dòng đang chọn, sát mép phải sidebar */
 .tree-add {
   position: absolute;
@@ -557,31 +663,129 @@
   padding-right: 30px;
 }
 
-/* ===== Đóng Két ===== */
+/* Node gốc TreeNotes — in đậm để đọc ra ngay đâu là đỉnh cây */
+.tree-row.is-root .tree-label {
+  font-weight: 700;
+}
 
-.close-vault-btn {
+/*
+ * Dòng đang nhận phím. Cố tình KHÁC với `.selected`: đi bằng mũi tên qua một file
+ * thì không mở nó ra, nên "đang trỏ tới" và "đang mở" phải trông khác nhau.
+ */
+.tree-row.focused {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/*
+ * "Chỗ này không thêm được" — Tab/Enter trong Thùng rác.
+ *
+ * Rung ngắn và biên độ nhỏ: đủ để mắt bắt được là thao tác bị từ chối, chưa đủ để
+ * thành ra trách móc. Dùng translate3d cho cả hai đầu để trình duyệt giữ dòng trên
+ * lớp riêng, khỏi vẽ lại cả cây theo mỗi khung hình.
+ */
+@keyframes tree-reject {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40% {
+    transform: translate3d(4px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+.tree-row.reject {
+  animation: tree-reject 420ms ease;
+  /* Nền đỏ nhạt, hợp với --danger nhưng cố tình mờ: dòng vẫn phải đọc được */
+  background: rgba(255, 59, 48, 0.14);
+}
+
+/* Ai đã tắt hiệu ứng chuyển động thì chỉ nháy nền, không rung */
+@media (prefers-reduced-motion: reduce) {
+  .tree-row.reject {
+    animation: none;
+  }
+}
+
+/* Viền focus vẽ trên từng dòng rồi, khung ngoài không cần viền riêng */
+.folder-tree:focus,
+.folder-tree:focus-visible {
+  outline: none;
+}
+
+.tree-empty {
+  padding: 14px 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ===== Thanh công cụ cố định (trên breadcrumb) ===== */
+
+.main-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-content);
+  overflow-x: auto;
+}
+
+.tool-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 7px;
-  font-size: 13px;
-  background: var(--vault-bg);
-  border: 1px solid var(--vault-border);
-  color: var(--vault);
-  white-space: nowrap;
   flex: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.close-vault-btn:hover {
-  filter: brightness(1.08);
+.tool-item:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
 }
 
-.close-vault-btn .vault-icon {
+.tool-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Đang thao tác trên một Két sắt → tô màu két để phân biệt ngay */
+.tool-item.is-vault {
+  color: var(--vault);
+}
+
+.tool-item.is-vault:hover:not(:disabled) {
+  background: var(--vault-bg);
+  color: var(--vault);
+}
+
+.tool-item.danger:hover:not(:disabled) {
+  background: rgba(255, 59, 48, 0.12);
+  color: var(--danger);
+}
+
+/* Icon két thừa hưởng màu của nút thay vì luôn vàng */
+.tool-item .vault-icon {
   color: currentColor;
 }
 
-.close-vault-count {
+.tool-item-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -593,6 +797,79 @@
   color: var(--bg-content);
   font-size: 11px;
   font-weight: 600;
+}
+
+/* Hai nhóm công cụ, ngăn nhau bằng một vạch dọc */
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.tool-divider {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  margin: 0 8px;
+  background: var(--border);
+}
+
+/* ===== Trạng thái đồng bộ ===== */
+
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  margin-left: 16px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.sync-status-label {
+  white-space: nowrap;
+}
+
+.sync-status.sync-idle {
+  color: #1a7f37;
+}
+
+.sync-status.sync-saving {
+  color: var(--accent);
+}
+
+.sync-status.sync-offline {
+  color: #ff9f0a;
+}
+
+.sync-status.sync-error {
+  color: var(--danger);
+}
+
+@media (prefers-color-scheme: dark) {
+  .sync-status.sync-idle {
+    color: #4ade80;
+  }
+}
+
+.sync-spinner {
+  animation: sync-spin 0.9s linear infinite;
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Máy đặt "giảm chuyển động" thì đứng yên — vẫn đọc được nhờ chữ bên cạnh */
+@media (prefers-reduced-motion: reduce) {
+  .sync-spinner {
+    animation: none;
+  }
 }
 
 /* ===== Két đang khoá ở khung trung tâm ===== */
@@ -672,6 +949,27 @@
 .create-card:hover {
   border-color: var(--accent);
   background: var(--hover);
+}
+
+/* Thẻ đang được mũi tên trỏ tới — cùng một hình dạng với hover để chuột và bàn
+   phím không kể hai câu chuyện khác nhau */
+.create-card.selected {
+  border-color: var(--accent);
+  background: var(--hover);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.modal-sub kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  background: var(--segmented-bg);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .modal-check {
@@ -814,14 +1112,59 @@
   cursor: default;
 }
 
+/* Đoạn đường dẫn là Két sắt: cùng gờ vát kim loại với các khung két khác, thu
+   nhỏ vào một viên nén — không đủ chỗ cho vệt chải hay đinh tán ở cỡ này */
+.breadcrumb-btn.is-vault {
+  border: 1px solid var(--vault-border);
+  border-radius: 8px;
+  background: var(--vault-bg);
+  box-shadow:
+    inset 0 1px 0 var(--vault-hi),
+    inset 0 -1px 0 var(--vault-sh);
+}
+
+.breadcrumb-btn.is-vault.is-locked {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* :not(:disabled) trong luật hover chung nặng ký hơn .is-vault (thêm một
+   pseudo-class) nên tự nó sẽ đè mất nền đồng khi rê chuột — trả lại ở đây */
+.breadcrumb-btn.is-vault:hover:not(:disabled) {
+  background: var(--vault-bg);
+}
+
+.breadcrumb-emoji {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Nút «…» thay cho khúc giữa bị rút gọn — bấm vào bung lại đầy đủ */
+.breadcrumb-more {
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 4px 8px;
+}
+
+.breadcrumb-rename input {
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--bg-content);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+  min-width: 80px;
+}
+
 /* ===== Khung nhìn thư mục ===== */
 
 .folder-view {
   position: relative;
   height: 100%;
   overflow-y: auto;
-  /* Chừa chỗ dưới đáy để nút két nổi không đè lên hàng cuối cùng */
-  padding: 0 0 92px;
+  padding: 0 0 24px;
 }
 
 .folder-view-toolbar {
@@ -869,8 +1212,57 @@
   background: var(--hover);
 }
 
+/*
+ * Thẻ đủ rộng (~130px) để chịu được cả ba lớp trang trí: viền vát kim loại, vệt
+ * chải đồng mờ, và hai đinh tán ở hai góc chéo — chỉ hai, không phải bốn như
+ * khung két lớn (.vault-frame): đây là bản thu nhỏ, không phải bản sao.
+ */
 .item-card.is-vault {
-  background: var(--vault-bg);
+  background-color: var(--vault-bg);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--vault-hatch) 0px,
+    var(--vault-hatch) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  border: 1px solid var(--vault-border);
+  box-shadow:
+    inset 0 1px 0 var(--vault-hi),
+    inset 0 -1px 0 var(--vault-sh);
+}
+
+.item-card.is-vault::before,
+.item-card.is-vault::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--vault-hi), var(--vault) 65%, var(--vault-sh) 100%);
+}
+
+.item-card.is-vault::before {
+  top: 7px;
+  left: 7px;
+}
+
+.item-card.is-vault::after {
+  bottom: 7px;
+  right: 7px;
+}
+
+/* Két khoá: bỏ vệt chải và ghim sáng — cửa còn đóng thì chưa có gì để phản
+   chiếu, viền đứt nét nói thay phần còn lại */
+.item-card.is-vault.is-locked {
+  background-image: none;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.item-card.is-vault.is-locked::before,
+.item-card.is-vault.is-locked::after {
+  opacity: 0.45;
 }
 
 .item-card.drag-over {
@@ -912,11 +1304,38 @@
   text-align: left;
   font-weight: 500;
   color: var(--text-secondary);
-  padding: 8px 14px;
+  padding: 0;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 41px;
   background: var(--bg-content);
+}
+
+.item-th-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  text-align: left;
+}
+
+.item-th-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.item-th.sorted .item-th-btn {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.item-th-arrow {
+  font-size: 9px;
+  line-height: 1;
 }
 
 .item-row {
@@ -930,6 +1349,31 @@
 
 .item-row.is-vault {
   background: var(--vault-bg);
+}
+
+/*
+ * `<tr>` không đáng tin cậy để đặt viền/box-shadow toàn phần (render lệch giữa
+ * các trình duyệt với bảng) — gờ đồng bên trái ô tên đóng vai trò "cạnh khung
+ * két" chèn vào hàng, đủ đọc ra mà không cần bao quanh cả hàng.
+ */
+.item-row.is-vault td:first-child {
+  box-shadow: inset 3px 0 0 var(--vault);
+}
+
+/* Khoá: gờ liền đứt đoạn, như khe hở của một cánh cửa chưa đóng khít — thay cho
+   border-style: dashed vốn không áp được lên box-shadow */
+.item-row.is-vault.is-locked td:first-child {
+  box-shadow: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--vault) 0,
+    var(--vault) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
+  background-position: left;
 }
 
 .item-row.drag-over {
@@ -950,49 +1394,16 @@
   color: var(--text);
 }
 
-.item-row-actions {
-  width: 44px;
-  text-align: right;
+/* Đoạn gốc của breadcrumb: logo + chữ, màn hẹp thì chỉ còn logo */
+.breadcrumb-root {
+  gap: 6px;
 }
 
-/* ===== Nút két nổi (góc dưới phải vùng nội dung) ===== */
-
-/*
- * Dùng `position: fixed` chứ không `absolute`: .folder-view là vùng cuộn, absolute
- * sẽ neo nút vào đáy NỘI DUNG nên nó trôi mất khi cuộn lên đầu danh sách dài.
- */
-.vault-fab {
-  position: fixed;
-  right: 26px;
-  bottom: 26px;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--card-bg);
-  color: var(--text-secondary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--border);
-  transition: transform 0.12s ease, box-shadow 0.15s ease, color 0.15s ease;
+.breadcrumb-root .brand-logo {
+  color: var(--accent);
+  flex: none;
 }
 
-.vault-fab:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--border);
-}
-
-/* Đang là Két sắt → tô màu két, để phân biệt ngay với thư mục thường */
-.vault-fab.is-vault {
-  color: var(--vault);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 1.5px var(--vault);
-}
-
-.vault-fab:disabled {
-  opacity: 0.4;
-  transform: none;
-}
 
 /* ===== Menu ngữ cảnh ===== */
 
@@ -1046,32 +1457,6 @@
   outline: none;
 }
 
-/* ===== Dãy công cụ ở header ===== */
-
-.header-tools {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.tool-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--card-bg);
-  box-shadow: 0 0 0 1px var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-
-.tool-btn:hover {
-  background: var(--hover);
-}
-
 /* Empty state: thư mục rỗng bấm được */
 .empty-create {
   display: flex;
@@ -1092,155 +1477,6 @@
   transform: scale(0.98);
 }
 
-/*
- * Chấm trạng thái đồng bộ, nằm đè lên góc bánh răng. Ở trạng thái bình thường nó
- * TÀNG HÌNH: "đã lưu xong" là mặc định, hiện một chấm cho nó chỉ dạy người dùng bỏ
- * qua chấm đó — rồi họ bỏ qua luôn cả lúc nó chuyển đỏ.
- */
-.tool-btn {
-  position: relative;
-  color: var(--text-secondary);
-}
-
-.tool-badge {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--card-bg);
-  background: transparent;
-  transition: background 0.2s ease;
-}
-
-.tool-btn.sync-saving .tool-badge {
-  background: var(--accent);
-  animation: sync-pulse 1.1s ease-in-out infinite;
-}
-
-.tool-btn.sync-offline .tool-badge {
-  background: #ff9f0a;
-}
-
-.tool-btn.sync-error .tool-badge {
-  background: var(--danger);
-}
-
-@keyframes sync-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
-.floating-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 160;
-  width: 260px;
-  background: var(--card-bg);
-  border-radius: 12px;
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--border);
-  padding: 6px;
-}
-
-.floating-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 9px 10px;
-  border-radius: 8px;
-}
-
-.floating-item:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.floating-item:disabled {
-  opacity: 0.5;
-}
-
-.floating-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  font-size: 17px;
-  flex: none;
-}
-
-.floating-name {
-  display: block;
-  font-size: 13.5px;
-}
-
-.floating-desc {
-  display: block;
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  margin-top: 1px;
-}
-
-.floating-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 5px 8px;
-}
-
-.floating-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34c759;
-  flex: none;
-}
-
-.status-dot.status-saving {
-  background: var(--accent);
-}
-
-.status-dot.status-offline {
-  background: #ff9f0a;
-}
-
-.status-dot.status-error {
-  background: var(--danger);
-}
-
-.status-error {
-  width: 100%;
-  color: var(--danger);
-  font-size: 11.5px;
-  line-height: 1.4;
-  word-break: break-word;
-}
-
-.note-title-static {
-  font-size: 15px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ===== Mobile ===== */
 
 @media (max-width: 720px) {
@@ -1249,9 +1485,23 @@
     grid-template-columns: 1fr;
   }
 
-  /* Header hẹp: bỏ chữ, giữ icon để không đè lên breadcrumb */
-  .close-vault-btn span:not(.close-vault-count) {
+  /* Màn hẹp: thanh công cụ bỏ chữ, giữ icon — tooltip vẫn nói đủ nghĩa */
+  .tool-item-label,
+  .sync-status-label {
     display: none;
+  }
+
+
+  .tool-divider {
+    margin: 0 5px;
+  }
+
+  .main-toolbar {
+    padding: 8px 10px;
+  }
+
+  .tool-item {
+    padding: 6px 8px;
   }
 
   .item-grid {
@@ -1259,17 +1509,7 @@
     padding: 12px;
   }
 
-  /* Menu neo theo nút nên trên màn hẹp phải kéo rộng ra mép trái */
-  .floating-menu {
-    width: min(260px, calc(100vw - 28px));
-    right: -6px;
-  }
-
   .screen-card {
     padding: 26px 20px;
   }
-}
-
-.floating-item.danger .floating-name {
-  color: var(--danger);
 }

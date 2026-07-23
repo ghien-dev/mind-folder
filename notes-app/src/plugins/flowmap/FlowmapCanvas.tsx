@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
 import {
   autoLayout,
@@ -163,11 +164,12 @@ function ShapeSvg({ shape, w, h }: { shape: FlowShape; w: number; h: number }) {
 export function FlowmapCanvas({
   map,
   onChange,
-  hidden: hiddenView = false,
+  trailing,
 }: {
   map: FlowMap
   onChange: (map: FlowMap) => void
-  hidden?: boolean
+  /** Nút dùng chung của trình soạn thảo, nối vào mép phải thanh công cụ canvas */
+  trailing?: ReactNode
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [vp, setVp] = useState<Viewport>({ tx: 0, ty: 0, scale: 1 })
@@ -606,8 +608,8 @@ export function FlowmapCanvas({
       : null
 
   return (
-    <div className={`mm-canvas-wrap${hiddenView ? ' mm-hidden' : ''}`}>
-      <div className="mm-tools">
+    <div className="mm-canvas-wrap">
+      <div className="mm-tools ed-bar">
         {/* Chế độ chuột */}
         <div className="mm-mode-group">
           <button
@@ -750,6 +752,10 @@ export function FlowmapCanvas({
             －
           </button>
         </div>
+        {/* Nút chung của trình soạn thảo (Xuất markdown) đứng ở mép phải, đúng
+            chỗ nó đứng trong mọi loại note khác */}
+        <span className="ed-spacer" />
+        {trailing}
       </div>
 
       <div

@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { useAppState, setState, getState, lockScreen, expandTo } from './store'
+import { useAppState, setState, getState, lockScreen, expandTo, focusTreeNode } from './store'
 import { isInVault, type AnyNode } from './drive/manifest'
-import { createFolder, createFile, readContent, writeContent } from './repo'
+import { createFolder, createFile, readContent, writeContent, repositionAfter } from './repo'
 import { contentVaultOf } from './drive/manifest'
 import { getPlugin } from './plugins/registry'
-import { displayName, displayNoteType } from './crypto/node'
+import { displayNoteType } from './crypto/node'
 import { flushAll, flushContent } from './drive/sync'
 import { requireVaultKey } from './gate'
 import { announceNewVault } from './actions'
 import { GateHost } from './GateHost'
 import { createVaultSecret } from './crypto/keyring'
-import { HeaderTools } from './HeaderTools'
+import { MainToolbar } from './explorer/MainToolbar'
+import { SidebarSearch } from './explorer/SidebarSearch'
+import { KeyboardHints } from './explorer/KeyboardHints'
 import { FolderTree } from './explorer/FolderTree'
 import { FolderView } from './explorer/FolderView'
 import { Breadcrumb } from './explorer/Breadcrumb'
+import { VaultFrameRivets } from './explorer/VaultIcon'
 import { ContextMenu, type MenuTarget } from './explorer/ContextMenu'
 import { CreateModal, CreateDropdown } from './explorer/CreateMenu'
 import {
@@ -125,12 +128,19 @@ function Explorer() {
   const [newFolderParent, setNewFolderParent] = useState<string | null>(null)
   /** Modal "Tạo mới" từ nút ＋ trên cây */
   const [createIn, setCreateIn] = useState<string | null>(null)
+  /**
+   * Mục mới phải nằm ngay dưới mục nào (phím Enter = "tạo cùng cấp"). null = nối
+   * vào cuối danh sách. Phải sống qua cả NewFolderDialog nên không gộp vào createIn.
+   */
+  const [createAfter, setCreateAfter] = useState<string | null>(null)
   /** Dropdown "Tạo mới" khi chuột phải vào vùng trống */
   const [createMenu, setCreateMenu] = useState<{ parentId: string; x: number; y: number } | null>(
     null,
   )
   /** Loại thư mục đã chọn từ menu Tạo mới, chuyển tiếp sang NewFolderDialog */
   const [pendingFolderKind, setPendingFolderKind] = useState<FolderKind | null>(null)
+  /** Chuỗi tìm kiếm đã xác nhận ở sidebar — rỗng nghĩa là hiện cả cây */
+  const [search, setSearch] = useState('')
 
   useIdleLock()
 
@@ -142,10 +152,17 @@ function Explorer() {
     setState({ currentFolderId: id, openFileId: null })
     expandTo(id)
     setSidebarOpen(false)
+    // Cố tình KHÔNG hỏi passphrase ngay khi bước vào một két đang khoá: két hiện ra
+    // như một thư mục trống có biểu tượng ở giữa, bấm vào đó mới hỏi. Đập hộp thoại
+    // vào mặt người dùng chỉ vì họ lỡ bấm trúng một két là cách nhanh nhất khiến họ
+    // bấm Huỷ theo phản xạ.
+  }
 
-    // Bấm vào két đang khoá thì hỏi passphrase ngay, đừng bắt bấm thêm một nút nữa
+  /** Breadcrumb đi tới đâu cũng được — file và thư mục cư xử như nhau */
+  const navigateTo = (id: string) => {
     const node = getState().manifest.nodes[id]
-    if (node?.vault && !getState().vaultKeys[id]) void unlockVault(id)
+    if (node?.type === 'file') void openFile(id)
+    else openFolder(id)
   }
 
   /** Một lối vào duy nhất cho mọi thứ tạo mới, dùng chung bởi nút ＋ và menu chuột phải */
@@ -163,6 +180,9 @@ function Explorer() {
     const id = await createFile(parentId, noteType)
     expandTo(id)
 
+    if (createAfter) repositionAfter(id, createAfter)
+    setCreateAfter(null)
+
     // Cha có thể là một FILE (mục con của file, kiểu Notion). currentFolderId phải
     // luôn trỏ vào thư mục — gán id của file vào đó sẽ làm hỏng breadcrumb và
     // khung nhìn trung tâm, cả hai đều giả định mình đang đứng ở một thư mục.
@@ -171,6 +191,9 @@ function Explorer() {
       openFileId: id,
       ...(parent?.type === 'folder' ? { currentFolderId: parentId } : {}),
     })
+    // Con trỏ bàn phím nhảy tới mục vừa tạo, và cây lấy lại focus để mũi tên chạy
+    // tiếp ngay — tạo xong mà phải với chuột đi bấm lại vào cây thì hỏng cả mạch
+    focusTreeNode(id)
   }
 
   const openFile = async (id: string) => {
@@ -204,9 +227,13 @@ function Explorer() {
       id = await createFolder({ parentId, name })
     }
 
+    if (createAfter) repositionAfter(id, createAfter)
+    setCreateAfter(null)
+
     // Vào thẳng thư mục vừa tạo và bung cây tới nó — người dùng tạo nó là để dùng ngay
     setState({ currentFolderId: id, openFileId: null })
     expandTo(id)
+    focusTreeNode(id)
 
     // Nhắc sau khi đã vào trong két: người dùng đang NHÌN thấy két mở, đúng lúc để
     // nói rằng lần đăng nhập sau nó sẽ không mở như vậy
@@ -215,69 +242,90 @@ function Explorer() {
 
   const openNode = state.openFileId ? state.manifest.nodes[state.openFileId] : null
 
+  /**
+   * Két đang bao lấy thứ người dùng đang xem — null nếu đang ở vùng thường.
+   *
+   * Tính từ chính node đi lên chứ không chỉ hỏi "node này có phải gốc két không":
+   * đứng trong một thư mục con nằm sâu trong két thì nội dung vẫn đang được két đó
+   * bảo vệ, mà khung viền lại biến mất thì nó thành ra nói dối đúng vào lúc người
+   * dùng cần tin nhất.
+   */
+  const vaultId = contentVaultOf(state.manifest, state.openFileId ?? state.currentFolderId)
+
   return (
     <div className="app">
       <GateHost />
 
       {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar${sidebarOpen ? ' open' : ''}`}>
-        <div className="sidebar-top">
-          <div className="traffic-lights" aria-hidden="true">
-            <span className="tl tl-red" />
-            <span className="tl tl-yellow" />
-            <span className="tl tl-green" />
-          </div>
-        </div>
+        <SidebarSearch onSearch={setSearch} />
         <FolderTree
           currentFolderId={state.currentFolderId}
+          search={search}
           onSelect={openFolder}
           onOpenFile={(id) => void openFile(id)}
-          onCreate={(parentId) => setCreateIn(parentId)}
+          onCreate={(parentId, afterId) => {
+            setCreateAfter(afterId ?? null)
+            setCreateIn(parentId)
+          }}
           onContextMenu={(e, node) => {
             e.preventDefault()
             setMenu({ node, x: e.clientX, y: e.clientY })
           }}
         />
+
+        {/* Nhắc phím ngay dưới chân cây — chúng chỉ có tác dụng khi cây đang giữ
+            con trỏ bàn phím, tức là sau khi bấm vào một dòng */}
+        <KeyboardHints />
       </aside>
 
       <main className="main">
-        <header className="main-header">
-          <button className="toolbar-btn sidebar-toggle" onClick={() => setSidebarOpen(true)}>
-            ☰
-          </button>
-          {openNode ? (
-            <FileHeader node={openNode} onBack={() => setState({ openFileId: null })} />
-          ) : (
-            <Breadcrumb folderId={state.currentFolderId} onNavigate={openFolder} />
-          )}
-          <span className="spacer" />
-          <HeaderTools />
-        </header>
+        {/* Thanh công cụ cố định, luôn nằm trên đường dẫn */}
+        <MainToolbar onOpenSidebar={() => setSidebarOpen(true)} />
 
-        <div className="main-body">
-          {openNode && openNode.type === 'file' ? (
-            <FileEditor key={openNode.id} node={openNode} />
-          ) : (
-            <FolderView
-              folderId={state.currentFolderId}
-              onOpenFolder={openFolder}
-              onOpenFile={(id) => void openFile(id)}
-              onContextMenu={(e, node) => {
-                e.preventDefault()
-                setMenu({ node, x: e.clientX, y: e.clientY })
-              }}
-              onEmptyContextMenu={(e) => {
-                e.preventDefault()
-                setCreateMenu({
-                  parentId: state.currentFolderId,
-                  x: e.clientX,
-                  y: e.clientY,
-                })
-              }}
-              onUnlock={(id) => void unlockVault(id)}
-              onCreate={(parentId) => setCreateIn(parentId)}
+        {/* Khung két bao cả đường dẫn lẫn nội dung, chừa thanh công cụ ra ngoài: các
+            nút trên đó là lệnh toàn cục, không thuộc về két nào. Khi không ở trong két
+            thì .main-stage chỉ là một mắt xích flex trong suốt, không đổi bố cục gì. */}
+        <div className={`main-stage${vaultId ? ' vault-frame' : ''}`}>
+          {vaultId && <VaultFrameRivets />}
+
+          <header className="main-header">
+            {/* Một đường dẫn duy nhất cho cả file lẫn thư mục: mở file thì đoạn cuối
+                chính là tên file, không còn header riêng cho trình soạn thảo */}
+            <Breadcrumb
+              nodeId={state.openFileId ?? state.currentFolderId}
+              onNavigate={navigateTo}
             />
-          )}
+          </header>
+
+          <div className="main-body">
+            {openNode && openNode.type === 'file' ? (
+              <FileEditor key={openNode.id} node={openNode} />
+            ) : (
+              <FolderView
+                folderId={state.currentFolderId}
+                onOpenFolder={openFolder}
+                onOpenFile={(id) => void openFile(id)}
+                onContextMenu={(e, node) => {
+                  e.preventDefault()
+                  setMenu({ node, x: e.clientX, y: e.clientY })
+                }}
+                onEmptyContextMenu={(e) => {
+                  e.preventDefault()
+                  setCreateMenu({
+                    parentId: state.currentFolderId,
+                    x: e.clientX,
+                    y: e.clientY,
+                  })
+                }}
+                onUnlock={(id) => void unlockVault(id)}
+                onCreate={(parentId) => {
+                  setCreateAfter(null)
+                  setCreateIn(parentId)
+                }}
+              />
+            )}
+          </div>
         </div>
       </main>
 
@@ -287,6 +335,7 @@ function Explorer() {
           onClose={() => setMenu(null)}
           onCreate={(parentId) => {
             setMenu(null)
+            setCreateAfter(null)
             setCreateIn(parentId)
           }}
         />
@@ -294,7 +343,10 @@ function Explorer() {
 
       {createIn !== null && (
         <CreateModal
-          onCancel={() => setCreateIn(null)}
+          onCancel={() => {
+            setCreateIn(null)
+            focusTreeNode() // ESC/Huỷ trả con trỏ về đúng node đang đứng
+          }}
           onPick={(kindId) => void handleCreate(createIn, kindId)}
         />
       )}
@@ -315,26 +367,12 @@ function Explorer() {
           onCancel={() => {
             setNewFolderParent(null)
             setPendingFolderKind(null)
+            focusTreeNode()
           }}
           onCreate={(name, kind, creds) => void handleCreateFolder(name, kind, creds)}
         />
       )}
     </div>
-  )
-}
-
-function FileHeader({ node, onBack }: { node: AnyNode; onBack: () => void }) {
-  const { metaCache } = useAppState()
-  const noteType = displayNoteType(node, metaCache[node.id])
-  const plugin = getPlugin(noteType)
-  return (
-    <>
-      <button className="toolbar-btn" title="Quay lại thư mục" onClick={onBack}>
-        ‹
-      </button>
-      <span className="note-header-icon">{plugin?.icon}</span>
-      <span className="note-title-static">{displayName(node, metaCache[node.id])}</span>
-    </>
   )
 }
 

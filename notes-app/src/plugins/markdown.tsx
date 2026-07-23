@@ -1,29 +1,29 @@
-import { SplitEditor } from '../components/SplitEditor'
+import { RichTextEditor } from '../components/editor/RichTextEditor'
 import { MarkdownView } from '../components/MarkdownView'
 import type { NotePlugin, EditorProps, EmbedProps } from './types'
 
-function MarkdownEditor({ content, onChange }: EditorProps) {
+export function TextNoteEditor({ noteId, content, onChange }: EditorProps) {
   return (
-    <SplitEditor
-      value={content}
+    <RichTextEditor
+      noteId={noteId}
+      content={content}
       onChange={onChange}
-      placeholder="# Viết markdown ở đây…"
-      preview={<MarkdownView markdown={content} />}
+      placeholder="Bắt đầu viết… dùng thanh công cụ phía trên để định dạng."
     />
   )
 }
 
-function MarkdownEmbed({ content }: EmbedProps) {
-  return <MarkdownView markdown={content} />
+export function TextNoteEmbed({ content }: EmbedProps) {
+  return <MarkdownView markdown={content} embeds />
 }
 
 export const markdownPlugin: NotePlugin = {
   id: 'markdown',
-  name: 'Markdown',
+  name: 'Ghi chú',
   icon: '📝',
-  description: 'Ghi chú văn bản GitHub-Flavored Markdown',
+  description: 'Văn bản soạn bằng giao diện, nhúng được note khác — lưu ra Markdown',
   defaultTitle: 'Note mới',
   defaultContent: '# Tiêu đề\n\nNội dung…\n',
-  Editor: MarkdownEditor,
-  Embed: MarkdownEmbed,
+  Editor: TextNoteEditor,
+  Embed: TextNoteEmbed,
 }

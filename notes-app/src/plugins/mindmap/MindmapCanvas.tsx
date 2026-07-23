@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
 import {
   childrenOf,
@@ -72,12 +73,12 @@ interface PanState {
 export function MindmapCanvas({
   map,
   onChange,
-  hidden: hiddenView = false,
+  trailing,
 }: {
   map: MindMap
   onChange: (map: MindMap) => void
-  /** Ẩn canvas (vẫn giữ mounted để bảo toàn khung nhìn khi đổi tab) */
-  hidden?: boolean
+  /** Nút dùng chung của trình soạn thảo, nối vào mép phải thanh công cụ canvas */
+  trailing?: ReactNode
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [vp, setVp] = useState<Viewport>({ tx: 0, ty: 0, scale: 1 })
@@ -638,8 +639,8 @@ export function MindmapCanvas({
   const sibAdd = selNode ? { x: selNode.x, y: selNode.y + NODE_H / 2 + SIB_OFF } : null
 
   return (
-    <div className={`mm-canvas-wrap${hiddenView ? ' mm-hidden' : ''}`}>
-      <div className="mm-tools">
+    <div className="mm-canvas-wrap">
+      <div className="mm-tools ed-bar">
         <div className="mm-mode-group">
           <button
             className={`mm-tool mm-icon${tool === 'hand' ? ' active' : ''}`}
@@ -725,6 +726,10 @@ export function MindmapCanvas({
             －
           </button>
         </div>
+        {/* Nút chung của trình soạn thảo (Xuất markdown) đứng ở mép phải, đúng
+            chỗ nó đứng trong mọi loại note khác */}
+        <span className="ed-spacer" />
+        {trailing}
       </div>
 
       <div

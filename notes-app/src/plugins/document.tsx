@@ -1,66 +1,25 @@
-import { useRef } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
-import { SplitEditor } from '../components/SplitEditor'
-import { MarkdownView } from '../components/MarkdownView'
-import type { NotePlugin, EditorProps, EmbedProps } from './types'
+import { TextNoteEditor, TextNoteEmbed } from './markdown'
+import type { NotePlugin } from './types'
 
-function DocumentEditor({ noteId, content, onChange }: EditorProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const others = useLiveQuery(
-    () => db.notes.where('id').notEqual(noteId).toArray(),
-    [noteId],
-  )
-
-  const insertEmbed = (id: string) => {
-    const ta = textareaRef.current
-    const snippet = `\n![[${id}]]\n`
-    if (ta) {
-      const pos = ta.selectionStart
-      onChange(content.slice(0, pos) + snippet + content.slice(pos))
-    } else {
-      onChange(content + snippet)
-    }
-  }
-
-  return (
-    <SplitEditor
-      value={content}
-      onChange={onChange}
-      textareaRef={textareaRef}
-      placeholder={'# Tài liệu\n\nNhúng note khác bằng ![[id-note]]…'}
-      preview={<MarkdownView markdown={content} embeds />}
-      toolbar={
-        <select
-          className="insert-select"
-          value=""
-          onChange={(e) => {
-            if (e.target.value) insertEmbed(e.target.value)
-          }}
-        >
-          <option value="">＋ Chèn note…</option>
-          {(others ?? []).map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.title}
-            </option>
-          ))}
-        </select>
-      }
-    />
-  )
-}
-
-function DocumentEmbed({ content }: EmbedProps) {
-  return <MarkdownView markdown={content} embeds />
-}
-
+/**
+ * Bí danh của loại «Ghi chú», chỉ còn tồn tại vì dữ liệu cũ.
+ *
+ * Document từng khác Ghi chú ở đúng một điểm: nhúng được note khác bằng ![[id]].
+ * Giờ mọi note văn bản đều nhúng được, nên hai loại làm cùng một việc và bày cả
+ * hai trong menu Tạo mới chỉ bắt người dùng chọn giữa hai thứ giống hệt nhau.
+ *
+ * Không xoá plugin và cũng không sửa dữ liệu trên Drive: note cũ vẫn mang
+ * `noteType: 'document'`, gỡ plugin ra là chúng lập tức thành "không có plugin
+ * cho loại «document»". Giữ icon 📚 để chúng không đổi nhận dạng trong cây.
+ */
 export const documentPlugin: NotePlugin = {
   id: 'document',
   name: 'Document',
   icon: '📚',
-  description: 'Tài liệu markdown tổng hợp, nhúng được các note khác bằng ![[id]]',
+  description: 'Tài liệu — nay đã gộp vào loại «Ghi chú»',
   defaultTitle: 'Tài liệu mới',
-  defaultContent: '# Tài liệu\n\nDùng nút «Chèn note» hoặc viết `![[id-note]]` để nhúng note khác.\n',
-  Editor: DocumentEditor,
-  Embed: DocumentEmbed,
+  defaultContent: '# Tài liệu\n\nDùng nút «Chèn note» trên thanh công cụ để nhúng note khác.\n',
+  Editor: TextNoteEditor,
+  Embed: TextNoteEmbed,
+  hiddenFromCreate: true,
 }

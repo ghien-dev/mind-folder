@@ -52,12 +52,24 @@ export async function announceNewVault(): Promise<void> {
  * trên Drive — nên phải hỏi rõ, không im lặng làm theo. Kéo vào trong thì chỉ báo,
  * vì nó chỉ làm chặt hơn.
  */
-export async function moveNodeWithGate(draggedId: string, targetFolderId: string): Promise<void> {
+export async function moveNodeWithGate(
+  draggedId: string,
+  targetFolderId: string,
+  /**
+   * Vị trí trong danh sách con của cha mới. Bỏ trống = nối vào cuối (thả thẳng lên
+   * một node = "cho vào trong node đó"); có giá trị = thả vào khe giữa hai node.
+   */
+  index?: number,
+): Promise<void> {
   const m = getState().manifest
   const node = m.nodes[draggedId]
   const target = m.nodes[targetFolderId]
   if (!node || !target || draggedId === targetFolderId) return
-  if (node.parentId === targetFolderId) return
+  // Cùng cha: chỉ là đổi chỗ, không có ranh giới két nào bị vượt qua
+  if (node.parentId === targetFolderId) {
+    if (index !== undefined) await moveNode(draggedId, targetFolderId, index)
+    return
+  }
   // Kéo thư mục vào chính hậu duệ của nó sẽ cắt lìa cả nhánh khỏi cây
   if (isDescendant(m, targetFolderId, draggedId)) return
 
@@ -85,5 +97,5 @@ export async function moveNodeWithGate(draggedId: string, targetFolderId: string
     }
   }
 
-  await moveNode(draggedId, targetFolderId)
+  await moveNode(draggedId, targetFolderId, index)
 }

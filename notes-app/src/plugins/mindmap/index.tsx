@@ -1,44 +1,34 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { MindmapBlock } from '../../components/MindmapBlock'
+import { ExportMenu } from '../../components/editor/ExportMenu'
 import type { NotePlugin, EditorProps, EmbedProps } from '../types'
 import { MindmapCanvas } from './MindmapCanvas'
-import { parseMindMap, serializeMindMap, toOutline, type MindMap } from './model'
+import { parseMindMap, serializeMindMap, type MindMap } from './model'
 
-function MindmapEditor({ content, onChange }: EditorProps) {
+function MindmapEditor({ noteId, content, onChange }: EditorProps) {
   // Model là nguồn sự thật khi soạn; content chỉ được parse 1 lần lúc mở note
   // (NoteEditor gắn key theo note.id nên component remount khi đổi note).
   const [map, setMap] = useState<MindMap>(() => parseMindMap(content))
-  const [view, setView] = useState<'canvas' | 'source'>('canvas')
+  const [markdown, setMarkdown] = useState(content)
 
   const update = (next: MindMap) => {
     setMap(next)
-    onChange(serializeMindMap(next))
+    const md = serializeMindMap(next)
+    setMarkdown(md)
+    onChange(md)
   }
 
-  const outline = useMemo(() => toOutline(map), [map])
-
+  // Không bọc EditorShell: canvas đã có sẵn thanh công cụ của nó, thêm một thanh
+  // nữa ở trên chỉ để chứa mỗi nút Xuất là hai hàng nút cho một trình soạn thảo.
+  // Nút Xuất đi thẳng vào mép phải thanh có sẵn, đúng vị trí nó đứng ở các loại
+  // note khác.
   return (
     <div className="mm-editor">
-      <div className="editor-toolbar">
-        <div className="segmented">
-          <button className={view === 'canvas' ? 'active' : ''} onClick={() => setView('canvas')}>
-            Sơ đồ
-          </button>
-          <button className={view === 'source' ? 'active' : ''} onClick={() => setView('source')}>
-            Markdown
-          </button>
-        </div>
-      </div>
-      {/* Canvas luôn mounted (chỉ ẩn) để giữ nguyên khung nhìn khi đổi tab */}
-      <MindmapCanvas map={map} onChange={update} hidden={view !== 'canvas'} />
-      {view === 'source' && (
-        <div className="mm-source">
-          <p className="mm-source-note">
-            🔒 Markdown chỉ để xem — dùng tab «Sơ đồ» để chỉnh sửa bằng giao diện.
-          </p>
-          <pre className="mm-source-code">{outline}</pre>
-        </div>
-      )}
+      <MindmapCanvas
+        map={map}
+        onChange={update}
+        trailing={<ExportMenu noteId={noteId} markdown={markdown} />}
+      />
     </div>
   )
 }

@@ -104,6 +104,21 @@ export function PinField({
   autoFocus?: boolean
   onFocus?: () => void
 }) {
+  // readOnly chặn bàn phím ảo trên điện thoại hiện lên (đã có PinPad rồi),
+  // nhưng vẫn tự xử lý phím vật lý để gõ trên desktop bình thường được
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key >= '0' && e.key <= '9') {
+      e.preventDefault()
+      onChange(value + e.key)
+    } else if (e.key === 'Backspace') {
+      e.preventDefault()
+      onChange(value.slice(0, -1))
+    } else if (e.key === 'Delete') {
+      e.preventDefault()
+      onChange('')
+    }
+  }
+
   return (
     <div className="pin-field">
       <input
@@ -113,10 +128,11 @@ export function PinField({
         inputMode="numeric"
         autoComplete="off"
         autoFocus={autoFocus}
+        readOnly
         placeholder={placeholder}
         value={value}
         onFocus={onFocus}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+        onKeyDown={handleKeyDown}
       />
       <button
         type="button"

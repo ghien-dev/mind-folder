@@ -11,10 +11,17 @@ export default defineConfig({
     // sẽ bị Google từ chối với lỗi redirect_uri_mismatch khó đoán ra nguyên nhân.
     port: 9999,
     strictPort: true,
+    // Mặc định Vite chỉ bind localhost — true = bind 0.0.0.0, để truy cập được qua IP LAN.
+    host: true,
+    // Quick Tunnel của Cloudflare đổi subdomain mỗi lần chạy — cho phép cả dải *.trycloudflare.com
+    // nip.io: DNS wildcard trỏ <ip>.nip.io về chính IP đó — dùng để test OAuth qua LAN vì
+    // Google không cho thêm origin dạng IP trần vào Authorized JavaScript origins.
+    allowedHosts: ['.trycloudflare.com', '.nip.io', 'mindexploer.fnb.pro.vn'],
   },
   preview: {
     port: 9999,
     strictPort: true,
+    host: true,
   },
   plugins: [
     react(),

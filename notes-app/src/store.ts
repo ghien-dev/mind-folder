@@ -55,6 +55,21 @@ export interface AppState {
   expandedFolders: string[]
   /** File đang mở, null = đang xem thư mục */
   openFileId: string | null
+  /**
+   * Dòng đang nhận phím trong cây sidebar.
+   *
+   * Nằm ở store chứ không phải state cục bộ của FolderTree vì sau khi tạo mục mới,
+   * App phải đưa con trỏ tới đúng mục vừa tạo — cây tự giữ state thì không ai ngoài
+   * nó chạm vào được. Cố tình TÁCH khỏi `currentFolderId`/`openFileId`: đi bằng mũi
+   * tên qua một file không được phép mở file đó ra.
+   */
+  focusedNodeId: string | null
+  /**
+   * Bộ đếm "hãy trả con trỏ bàn phím về cây". Tăng lên là một yêu cầu, không phải
+   * một trạng thái — đóng hộp thoại xong phải focus lại DOM thì mũi tên mới chạy,
+   * mà cùng một nodeId thì không có gì để React nhận ra là có thay đổi.
+   */
+  treeFocusNonce: number
   syncState: SyncState
   lastError: string | null
 }
@@ -71,6 +86,8 @@ let state: AppState = {
   currentFolderId: 'root',
   expandedFolders: ['root'],
   openFileId: null,
+  focusedNodeId: null,
+  treeFocusNonce: 0,
   syncState: 'idle',
   lastError: null,
 }
@@ -108,6 +125,20 @@ export function useAppState(): AppState {
  */
 export function lockScreen() {
   setState({ phase: 'pin', pinVerified: false })
+}
+
+/**
+ * Đưa con trỏ bàn phím của cây tới một node và trả DOM focus về cây.
+ *
+ * Bỏ trống `id` = giữ nguyên chỗ đang đứng, chỉ đòi lại focus (dùng khi đóng hộp
+ * thoại: người dùng muốn tiếp tục đi bằng mũi tên từ đúng chỗ họ vừa rời đi).
+ */
+export function focusTreeNode(id?: string) {
+  const { focusedNodeId, treeFocusNonce } = getState()
+  setState({
+    focusedNodeId: id ?? focusedNodeId,
+    treeFocusNonce: treeFocusNonce + 1,
+  })
 }
 
 /** Bung cây tới một node — gồm chính nó và toàn bộ tổ tiên */

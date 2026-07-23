@@ -11,6 +11,8 @@
 import { MANIFEST_FILE, readJsonFile, writeJsonFile, type DriveFile } from './api'
 
 export const ROOT_ID = 'root'
+/** Thùng rác — thư mục ảo, đứng ngang hàng với gốc trong cây */
+export const TRASH_ID = 'trash'
 
 export interface EncryptedMeta {
   iv: string
@@ -29,6 +31,27 @@ interface NodeBase {
   updatedAt: number
   /** name + noteType đã mã hoá bằng khoá của két CHA (xem metaVaultOf) */
   meta?: EncryptedMeta
+  /**
+   * Vị trí trong danh sách anh em, do người dùng quyết định (kéo-thả, chèn ngay dưới).
+   *
+   * Luôn là số nguyên liên tiếp 0..n-1 trong mỗi nhóm anh em: mỗi lần chèn/di chuyển
+   * là đánh số lại cả nhóm. Cách kia — lấy trung điểm giữa hai số thực — tránh được
+   * việc đánh số lại nhưng sau vài chục lần chèn cùng một chỗ thì hết cả độ chính
+   * xác của double, mà nhóm anh em thì bé nên đánh lại chẳng tốn gì.
+   *
+   * Optional vì manifest cũ chưa có trường này — normalize() điền vào lúc nạp.
+   */
+  order?: number
+  /**
+   * Thời điểm bị bỏ vào Thùng rác. Có mặt = đang nằm trong Thùng rác.
+   *
+   * Cố tình chỉ ĐÁNH DẤU chứ không chuyển node sang một thư mục Thùng rác thật: một
+   * mục nằm trong Két sắt mà bị đổi cha ra ngoài két sẽ khiến tầng đồng bộ giải mã
+   * nó và ghi bản rõ lên Drive — nghĩa là "xoá" một ghi chú bí mật lại chính là làm
+   * lộ nó. Đánh dấu tại chỗ giữ nguyên ngữ cảnh mã hoá, và bỏ ra khỏi thùng rác
+   * cũng không phải mã hoá lại một byte nào.
+   */
+  deletedAt?: number
   /**
    * Có mặt = node này là gốc của một Két sắt độc lập, có passphrase riêng.
    * Đặt được trên cả thư mục lẫn file: một file lẻ cũng có thể tự là két.
@@ -94,7 +117,20 @@ export function emptyManifest(): Manifest {
         createdAt: now,
         updatedAt: now,
       },
+      [TRASH_ID]: trashNode(now),
     },
+  }
+}
+
+/** Node neo cho Thùng rác. Con của nó được tính ra, không nằm thật dưới nó. */
+function trashNode(now: number): FolderNode {
+  return {
+    id: TRASH_ID,
+    type: 'folder',
+    name: 'Thùng rác',
+    parentId: null,
+    createdAt: now,
+    updatedAt: now,
   }
 }
 
@@ -102,6 +138,62 @@ export function emptyManifest(): Manifest {
 
 export function childrenOf(m: Manifest, parentId: string): AnyNode[] {
   return Object.values(m.nodes).filter((n) => n.parentId === parentId)
+}
+
+/** So sánh theo thứ tự người dùng đặt; hoà thì theo id cho ổn định giữa các lần render */
+export function compareOrder(a: AnyNode, b: AnyNode): number {
+  const ao = a.order ?? 0
+  const bo = b.order ?? 0
+  return ao !== bo ? ao - bo : a.id.localeCompare(b.id)
+}
+
+/** Danh sách con đã xếp theo thứ tự người dùng đặt */
+export function orderedChildren(m: Manifest, parentId: string): AnyNode[] {
+  return childrenOf(m, parentId).sort(compareOrder)
+}
+
+/**
+ * Thứ tự "tự nhiên" dùng cho manifest cũ chưa có `order`: thư mục trước, rồi theo
+ * tên. Chỉ chạy một lần lúc nạp, để cây không nhảy lung tung so với lần mở trước.
+ */
+function legacyCompare(a: AnyNode, b: AnyNode): number {
+  if (a.type !== b.type) return a.type === 'folder' ? -1 : 1
+  return (a.name || '').localeCompare(b.name || '', 'vi')
+}
+
+/**
+ * Đặt node vào vị trí `index` trong danh sách con của `parentId` rồi đánh số lại cả
+ * nhóm. Dùng cho mọi thao tác đổi chỗ — chèn, kéo-thả cùng cấp, kéo sang cấp khác.
+ */
+export function applyPosition(
+  m: Manifest,
+  nodeId: string,
+  parentId: string,
+  index: number,
+): void {
+  const node = m.nodes[nodeId]
+  if (!node) return
+  node.parentId = parentId
+
+  const sibs = orderedChildren(m, parentId).filter((n) => n.id !== nodeId)
+  sibs.splice(Math.max(0, Math.min(index, sibs.length)), 0, node)
+  sibs.forEach((n, i) => {
+    const target = m.nodes[n.id]
+    if (target) target.order = i
+  })
+}
+
+/** Số thứ tự cho mục thêm vào CUỐI danh sách con của `parentId` */
+export function nextOrder(m: Manifest, parentId: string): number {
+  return childrenOf(m, parentId).reduce((max, n) => Math.max(max, n.order ?? 0), -1) + 1
+}
+
+/** Vị trí ngay sau `afterId` trong nhóm anh em của nó */
+export function indexAfter(m: Manifest, afterId: string): number {
+  const node = m.nodes[afterId]
+  if (!node) return 0
+  const sibs = orderedChildren(m, node.parentId ?? ROOT_ID)
+  return sibs.findIndex((n) => n.id === afterId) + 1
 }
 
 export function getNode(m: Manifest, id: string): AnyNode | undefined {
@@ -116,9 +208,88 @@ export function pathOf(m: Manifest, id: string): AnyNode[] {
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id)
     out.unshift(cur)
+    // Chạm tới mục đã bị bỏ vào Thùng rác thì đường dẫn nối thẳng vào Thùng rác,
+    // không đi tiếp lên chỗ cũ. Node vẫn nằm nguyên chỗ cũ trong dữ liệu, nhưng với
+    // người dùng thì nó đang ở trong thùng rác — đường dẫn phải nói theo cái họ thấy.
+    if (cur.deletedAt !== undefined) {
+      const trash = m.nodes[TRASH_ID]
+      if (trash) out.unshift(trash)
+      return out
+    }
     cur = cur.parentId ? m.nodes[cur.parentId] : undefined!
   }
   return out
+}
+
+/** Node này, hoặc một tổ tiên của nó, đã bị bỏ vào Thùng rác chưa */
+export function inTrash(m: Manifest, id: string | null): boolean {
+  let cur = id ? m.nodes[id] : undefined
+  const seen = new Set<string>()
+  while (cur && !seen.has(cur.id)) {
+    if (cur.deletedAt !== undefined) return true
+    seen.add(cur.id)
+    cur = cur.parentId ? m.nodes[cur.parentId] : undefined
+  }
+  return false
+}
+
+/**
+ * Các mục nằm NGAY trong Thùng rác: tự nó bị đánh dấu, còn cha thì chưa. Xoá một
+ * thư mục rồi xoá tiếp một mục bên trong nó không được làm mục đó hiện ra hai lần.
+ * Mới xoá lên trước — thứ vừa lỡ tay xoá là thứ hay cần tìm lại nhất.
+ */
+export function trashRoots(m: Manifest): AnyNode[] {
+  return Object.values(m.nodes)
+    .filter((n) => n.deletedAt !== undefined && !inTrash(m, n.parentId))
+    .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
+}
+
+/**
+ * Mục ĐẠI DIỆN cho cả nhánh chứa `id` trong Thùng rác — chính là thứ người dùng đã
+ * bấm Xoá. Trả null nếu `id` không nằm trong Thùng rác.
+ *
+ * Lấy tổ tiên bị đánh dấu XA NHẤT chứ không phải gần nhất: xoá một mục con rồi xoá
+ * tiếp cha nó thì cả hai đều có `deletedAt`, nhưng thứ đang hiện trong Thùng rác là
+ * cái cha. Mọi thao tác khôi phục/xoá hẳn đều quy về mục này, để không bao giờ có
+ * chuyện gỡ một mảnh ra giữa nhánh và để lại phần còn lại treo lơ lửng.
+ */
+export function trashRootOf(m: Manifest, id: string): AnyNode | null {
+  let cur: AnyNode | undefined = m.nodes[id]
+  let found: AnyNode | null = null
+  const seen = new Set<string>()
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id)
+    if (cur.deletedAt !== undefined) found = cur
+    cur = cur.parentId ? m.nodes[cur.parentId] : undefined
+  }
+  return found
+}
+
+/**
+ * Node này có được phép hiện trên giao diện không, xét theo các Két sắt bao quanh.
+ *
+ * Két bị ẩn (con mắt tắt) và mọi thứ nằm trong một két chưa mở đều phải nằm ngoài
+ * tầm nhìn — kể cả khi đã bị bỏ vào Thùng rác, vì Thùng rác không phải là cửa sau.
+ */
+export function visibleUnderVaults(
+  m: Manifest,
+  id: string,
+  showEncrypted: boolean,
+  vaultKeys: Record<string, CryptoKey>,
+): boolean {
+  let cur: AnyNode | undefined = m.nodes[id]
+  let self = true
+  const seen = new Set<string>()
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id)
+    if (cur.vault) {
+      if (!showEncrypted) return false
+      if (!self && !vaultKeys[cur.id]) return false
+    }
+    self = false
+    cur = cur.parentId ? m.nodes[cur.parentId] : undefined
+  }
+  return true
 }
 
 /** Mọi hậu duệ của node (không gồm chính nó) */
@@ -258,10 +429,32 @@ function normalize(m: Manifest): Manifest {
   if (!m.nodes[ROOT_ID]) {
     Object.assign(m.nodes, emptyManifest().nodes)
   }
-  // Node mồ côi (cha đã bị xoá) được đưa về gốc thay vì biến mất khỏi giao diện
+  // Manifest tạo trước khi có Thùng rác thì bổ sung node neo cho nó
+  if (!m.nodes[TRASH_ID]) m.nodes[TRASH_ID] = trashNode(Date.now())
+
+  // Node mồ côi (cha đã bị xoá) được đưa về gốc thay vì biến mất khỏi giao diện.
+  // Gốc và Thùng rác cố tình không có cha nên phải chừa chúng ra.
   for (const node of Object.values(m.nodes)) {
-    if (node.id === ROOT_ID) continue
+    if (node.id === ROOT_ID || node.id === TRASH_ID) continue
     if (!node.parentId || !m.nodes[node.parentId]) node.parentId = ROOT_ID
+  }
+
+  // Manifest cũ chưa có `order`: điền vào theo đúng thứ tự người dùng đang thấy
+  // (thư mục trước, rồi theo tên) để lần mở này cây không tự nhiên xáo tung lên.
+  const byParent = new Map<string, AnyNode[]>()
+  for (const node of Object.values(m.nodes)) {
+    if (node.id === ROOT_ID || node.id === TRASH_ID) continue
+    const p = node.parentId ?? ROOT_ID
+    const list = byParent.get(p)
+    if (list) list.push(node)
+    else byParent.set(p, [node])
+  }
+  for (const list of byParent.values()) {
+    const missing = list.filter((n) => typeof n.order !== 'number')
+    if (missing.length === 0) continue
+    // Nhóm nào đã có sẵn số thì giữ; những mục thiếu xếp xuống cuối theo thứ tự cũ
+    let next = list.reduce((max, n) => (typeof n.order === 'number' ? Math.max(max, n.order) : max), -1) + 1
+    for (const node of missing.sort(legacyCompare)) node.order = next++
   }
   return m
 }

@@ -15,7 +15,15 @@ import { db, type CachedNode } from './db'
 import { getState, setState } from './store'
 import {
   ROOT_ID,
+  TRASH_ID,
   childrenOf,
+  orderedChildren,
+  applyPosition,
+  indexAfter,
+  nextOrder,
+  inTrash,
+  trashRoots,
+  visibleUnderVaults,
   descendantsOf,
   isInVault,
   contentVaultOf,
@@ -179,6 +187,7 @@ export async function createFolder(opts: CreateFolderOptions): Promise<string> {
     type: 'folder',
     parentId: opts.parentId,
     name: nameKey ? '' : name,
+    order: nextOrder(m, opts.parentId),
     createdAt: now,
     updatedAt: now,
   }
@@ -219,6 +228,7 @@ export async function createFile(
     name: nameKey ? '' : finalName,
     noteType: nameKey ? '' : noteType,
     driveFileId: null,
+    order: nextOrder(m, parentId),
     createdAt: now,
     updatedAt: now,
   }
@@ -315,10 +325,42 @@ export async function renameNode(nodeId: string, newName: string): Promise<void>
   })
 }
 
-export async function moveNode(nodeId: string, newParentId: string): Promise<void> {
+/** Chèn `nodeId` vào ngay dưới `afterId`, trong cùng nhóm anh em với `afterId` */
+export function repositionAfter(nodeId: string, afterId: string): void {
+  const m = getState().manifest
+  const anchor = m.nodes[afterId]
+  if (!anchor || nodeId === afterId) return
+  const parentId = anchor.parentId ?? ROOT_ID
+  const index = indexAfter(m, afterId)
+  mutate((mm) => applyPosition(mm, nodeId, parentId, index))
+}
+
+/**
+ * Đổi chỗ trong CÙNG một thư mục cha. Không đụng gì tới mã hoá: nội dung vẫn nằm
+ * trong đúng cái két cũ, chỉ có thứ tự hiển thị đổi.
+ */
+export function reorderNode(nodeId: string, index: number): void {
+  const m = getState().manifest
+  const node = m.nodes[nodeId]
+  if (!node) return
+  mutate((mm) => applyPosition(mm, nodeId, node.parentId ?? ROOT_ID, index))
+}
+
+export async function moveNode(
+  nodeId: string,
+  newParentId: string,
+  /** Vị trí trong danh sách con của cha mới; bỏ trống = nối vào cuối */
+  index?: number,
+): Promise<void> {
   const m = getState().manifest
   const node = m.nodes[nodeId]
   if (!node || nodeId === newParentId) return
+
+  // Cùng cha thì đây chỉ là đổi chỗ — bỏ qua toàn bộ đường mã hoá bên dưới
+  if (node.parentId === newParentId) {
+    if (index !== undefined) reorderNode(nodeId, index)
+    return
+  }
 
   const sourceContentVault = contentVaultOf(m, nodeId)
   const targetContentVault = contentVaultOf(m, newParentId)
@@ -327,8 +369,11 @@ export async function moveNode(nodeId: string, newParentId: string): Promise<voi
   const isOwnVault = !!node.vault
   const contentMustChange = !isOwnVault && sourceContentVault !== targetContentVault
 
+  // Bỏ trống vị trí = nối vào cuối; applyPosition tự kẹp về đúng độ dài danh sách
+  const at = index ?? Number.MAX_SAFE_INTEGER
+
   if (contentMustChange && sourceContentVault && targetContentVault) {
-    await reencryptAcrossVaults(nodeId, newParentId)
+    await reencryptAcrossVaults(nodeId, newParentId, at)
     return
   }
 
@@ -336,10 +381,9 @@ export async function moveNode(nodeId: string, newParentId: string): Promise<voi
   const plainMeta = await captureMeta(nodeId)
 
   mutate((mm) => {
+    applyPosition(mm, nodeId, newParentId, at)
     const n = mm.nodes[nodeId]
-    if (!n) return
-    n.parentId = newParentId
-    n.updatedAt = Date.now()
+    if (n) n.updatedAt = Date.now()
   })
   await applyMeta(nodeId, plainMeta)
 
@@ -395,7 +439,11 @@ async function applyMeta(nodeId: string, meta: NodeMeta): Promise<void> {
  * trong khoảnh khắc giữa hai bước, và Drive còn giữ lịch sử phiên bản. Với nội
  * dung là mật khẩu database thì khoảnh khắc đó là quá đủ để thành rò rỉ.
  */
-async function reencryptAcrossVaults(nodeId: string, newParentId: string): Promise<void> {
+async function reencryptAcrossVaults(
+  nodeId: string,
+  newParentId: string,
+  index: number,
+): Promise<void> {
   const before = getState().manifest
   const branch = [before.nodes[nodeId], ...descendantsOf(before, nodeId)].filter(
     (n): n is AnyNode => !!n,
@@ -409,10 +457,9 @@ async function reencryptAcrossVaults(nodeId: string, newParentId: string): Promi
   }
 
   mutate((mm) => {
+    applyPosition(mm, nodeId, newParentId, index)
     const n = mm.nodes[nodeId]
-    if (!n) return
-    n.parentId = newParentId
-    n.updatedAt = Date.now()
+    if (n) n.updatedAt = Date.now()
   })
 
   for (const n of branch) {
@@ -434,12 +481,98 @@ async function reencryptAcrossVaults(nodeId: string, newParentId: string): Promi
   await decryptAllMeta()
 }
 
-export async function deleteNode(nodeId: string): Promise<void> {
-  const m = getState().manifest
-  const node = m.nodes[nodeId]
-  if (!node || nodeId === ROOT_ID) return
+/**
+ * Bỏ vào Thùng rác. Chỉ đánh dấu — node vẫn nằm nguyên chỗ cũ, nên nội dung trong
+ * Két sắt không bị giải mã ra chỉ vì người dùng bấm Xoá (xem chú thích `deletedAt`).
+ */
+export function trashNode(nodeId: string): void {
+  if (nodeId === ROOT_ID || nodeId === TRASH_ID) return
+  mutate((mm) => {
+    const n = mm.nodes[nodeId]
+    if (!n) return
+    n.deletedAt = Date.now()
+    n.updatedAt = Date.now()
+  })
+}
 
-  const victims = [node, ...descendantsOf(m, nodeId)]
+/**
+ * Bỏ cả nhánh ra khỏi Thùng rác, trả về đúng chỗ cũ.
+ *
+ * Gỡ dấu trên TOÀN BỘ hậu duệ chứ không riêng gốc nhánh: xoá một mục con rồi xoá tiếp
+ * cha nó thì cả hai đều mang dấu, và chỉ gỡ ở cha sẽ khiến mục con lập tức nhảy ra
+ * làm một mục riêng trong Thùng rác — người dùng vừa bấm "khôi phục" mà thứ họ trỏ
+ * vào vẫn nằm nguyên trong thùng.
+ */
+export function restoreNode(nodeId: string): void {
+  const m = getState().manifest
+  const branch = [m.nodes[nodeId], ...descendantsOf(m, nodeId)].filter((n): n is AnyNode => !!n)
+  mutate((mm) => {
+    for (const node of branch) {
+      const n = mm.nodes[node.id]
+      if (!n || n.deletedAt === undefined) continue
+      delete n.deletedAt
+      n.updatedAt = Date.now()
+    }
+  })
+}
+
+/**
+ * Xoá vĩnh viễn một nhánh trong Thùng rác, nhưng CHỪA LẠI phần đang khuất.
+ *
+ * Về kỹ thuật thì xoá sạch được — deleteNode chỉ gỡ node khỏi manifest và xoá file
+ * trên Drive, chẳng cần khoá nào cả. Nhưng quét luôn thứ người dùng không nhìn thấy
+ * là biến một cú bấm dọn dẹp thành mất dữ liệu không ai kịp nhận ra. Muốn xoá thì
+ * phải thấy đã.
+ *
+ * Phần giữ lại gồm mục đang khuất, mọi thứ bên trong nó, VÀ cả đường đi từ gốc nhánh
+ * xuống tới nó: cắt mất đường đi thì thứ giữ lại thành mồ côi, không còn hiện ra ở
+ * đâu để mà xoá nốt.
+ *
+ * Trả về true nếu có phần bị giữ lại.
+ */
+export async function purgeBranch(nodeId: string): Promise<boolean> {
+  const { manifest, showEncrypted, vaultKeys } = getState()
+  const root = manifest.nodes[nodeId]
+  if (!root || nodeId === ROOT_ID || nodeId === TRASH_ID) return false
+
+  const branch = [root, ...descendantsOf(manifest, nodeId)]
+
+  // Node khuất thì mọi hậu duệ của nó cũng khuất (visibleUnderVaults soi cả tổ tiên),
+  // nên chỉ cần leo NGƯỢC lên là đủ vẽ ra toàn bộ phần phải giữ
+  const keep = new Set<string>()
+  for (const node of branch) {
+    if (visibleUnderVaults(manifest, node.id, showEncrypted, vaultKeys)) continue
+    let cur: AnyNode | undefined = node
+    while (cur && !keep.has(cur.id)) {
+      keep.add(cur.id)
+      if (cur.id === nodeId) break
+      cur = cur.parentId ? manifest.nodes[cur.parentId] : undefined
+    }
+  }
+
+  await removeNodes(branch.filter((n) => !keep.has(n.id)))
+  return keep.size > 0
+}
+
+/** Xoá hẳn những gì ĐANG THẤY trong Thùng rác. Trả về true nếu còn sót phần khuất. */
+export async function emptyTrash(): Promise<boolean> {
+  let kept = false
+  // Chốt danh sách TRƯỚC vòng lặp: mỗi lần purge là một lần ghi lại manifest, đọc lại
+  // giữa chừng thì đang vừa duyệt vừa sửa đúng cái mình duyệt
+  for (const node of listChildren(TRASH_ID)) {
+    if (await purgeBranch(node.id)) kept = true
+  }
+  return kept
+}
+
+/**
+ * Gỡ hẳn một danh sách node: khỏi manifest, khỏi cache, và khỏi Drive.
+ *
+ * Không nhận id gốc rồi tự quét xuống — người gọi phải tự đưa danh sách nạn nhân, vì
+ * lối vào duy nhất là purgeBranch và nó có quyền chừa lại một phần cây.
+ */
+async function removeNodes(victims: AnyNode[]): Promise<void> {
+  if (victims.length === 0) return
   mutate((mm) => {
     for (const v of victims) delete mm.nodes[v.id]
   })
@@ -630,15 +763,32 @@ export async function decryptAllMeta(): Promise<void> {
 
 // ====== Truy vấn cho giao diện ======
 
+/**
+ * Con của một thư mục, theo đúng thứ tự người dùng đã kéo-thả.
+ *
+ * Khung nhìn trung tâm có thể sắp xếp lại theo cột (Tên/Loại/Tạo lúc/Sửa lúc) ngay
+ * tại chỗ; đó là cách NHÌN, còn thứ tự trả về ở đây mới là thứ tự thật đã lưu.
+ */
 export function listChildren(folderId: string): AnyNode[] {
-  const { manifest, showEncrypted, metaCache } = getState()
-  const label = (n: AnyNode) => n.name || metaCache[n.id]?.name || '￿'
-  return childrenOf(manifest, folderId)
+  const { manifest, showEncrypted, vaultKeys } = getState()
+
+  // Thùng rác gom mục từ KHẮP cây, nên phải soi từng mục một: một ghi chú bị xoá
+  // khỏi Két sắt chưa mở tuyệt đối không được lòi ra ở đây. Thư mục thường thì
+  // không cần — muốn xem con của một két thì đã phải mở được nó rồi.
+  if (folderId === TRASH_ID) {
+    return trashRoots(manifest).filter((n) =>
+      visibleUnderVaults(manifest, n.id, showEncrypted, vaultKeys),
+    )
+  }
+
+  // Bên trong Thùng rác, nhánh phải hiện ĐÚNG như lúc chưa xoá. Xoá một mục con rồi
+  // xoá tiếp cha nó: mục con không còn là gốc nhánh trong thùng, nên nếu ở đây cũng
+  // lọc nó đi thì nó bốc hơi khỏi giao diện — không ở ngoài cây, cũng không trong thùng.
+  const keepTrashed = inTrash(manifest, folderId)
+
+  return orderedChildren(manifest, folderId)
+    .filter((n) => keepTrashed || n.deletedAt === undefined)
     .filter((n) => showEncrypted || !n.vault)
-    .sort((a, b) => {
-      if (a.type !== b.type) return a.type === 'folder' ? -1 : 1
-      return label(a).localeCompare(label(b), 'vi')
-    })
 }
 
 /** Có Két sắt nào đang bị ẩn ở thư mục này không — để nhắc người dùng về con mắt */

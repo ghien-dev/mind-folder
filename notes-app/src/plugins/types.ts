@@ -28,4 +28,11 @@ export interface NotePlugin {
   Embed: ComponentType<EmbedProps>
   /** Các language tag của fenced code block mà plugin render inline (vd 'mermaid') */
   fences?: string[]
+  /**
+   * Không hiện trong menu Tạo mới, nhưng vẫn đăng ký để mở được note cũ.
+   *
+   * Dùng cho loại note đã gộp vào loại khác: note đã lưu trên Drive vẫn mang
+   * noteType cũ, gỡ plugin ra là chúng thành "không có plugin cho loại «…»".
+   */
+  hiddenFromCreate?: boolean
 }

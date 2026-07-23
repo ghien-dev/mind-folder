@@ -13,6 +13,9 @@
   --hover: rgba(0, 0, 0, 0.05);
   --selected: rgba(0, 122, 255, 0.14);
   --segmented-bg: rgba(0, 0, 0, 0.06);
+  /* Nền/viền nhạt màu nhấn — cho những khối cần nổi lên mà không được hét vào mặt */
+  --accent-soft-bg: rgba(0, 122, 255, 0.07);
+  --accent-soft-border: rgba(0, 122, 255, 0.22);
   --danger: #ff3b30;
 }
 
@@ -30,6 +33,8 @@
     --hover: rgba(255, 255, 255, 0.07);
     --selected: rgba(10, 132, 255, 0.28);
     --segmented-bg: rgba(255, 255, 255, 0.1);
+    --accent-soft-bg: rgba(10, 132, 255, 0.13);
+    --accent-soft-border: rgba(10, 132, 255, 0.3);
     --danger: #ff453a;
   }
 }
@@ -99,29 +104,148 @@ select {
 
 /* ===== Sidebar ===== */
 
-.sidebar-top {
+/* Đầu sidebar: logo canh trái, ô tìm kiếm chiếm phần còn lại và dồn về phải */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 8px;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--accent);
+}
+
+.brand-logo {
+  flex: none;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.brand-search {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 14px 8px;
+  flex: 1;
+  min-width: 0;
 }
 
-.traffic-lights {
+.brand-search-input {
+  width: 100%;
+  /* chừa chỗ bên phải cho icon nằm TRONG ô */
+  padding: 6px 30px 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--segmented-bg);
+  color: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.brand-search-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-content);
+}
+
+.brand-search-icon {
+  position: absolute;
+  right: 4px;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+
+.brand-search-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/*
+ * Nhắc phím ở chân sidebar. Dựng thành một thẻ có viền và nền nhạt màu nhấn, chứ
+ * không phải mấy dòng chữ xám: đi hết cây và tạo mục mà không rời bàn phím là thứ
+ * đáng để người dùng nhìn thấy, mà chú thích xám thì mắt lướt qua không đọc.
+ *
+ * `flex: none` để nó không bị cây (phần cuộn) ép bẹp khi danh sách dài.
+ */
+.sidebar-hints {
+  flex: none;
+  margin: 6px 10px 10px;
+  padding: 9px 11px 10px;
+  border: 1px solid var(--accent-soft-border);
+  border-radius: 10px;
+  background: var(--accent-soft-bg);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.hints-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--accent);
+}
+
+.hint-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  padding: 2px 0;
 }
 
-.tl {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  display: inline-block;
+/* Cột phím rộng cố định để ba dòng mô tả thẳng hàng nhau */
+.hint-keys {
+  display: flex;
+  gap: 3px;
+  flex: none;
+  width: 92px;
 }
 
-.tl-red { background: #ff5f57; }
-.tl-yellow { background: #febc2e; }
-.tl-green { background: #28c840; }
+.hint-what {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.sidebar-hints kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  background: var(--card-bg);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Mũi tên chỉ một ký tự — để vuông cho ra dáng một phím thật */
+.sidebar-hints kbd.kbd-arrow {
+  min-width: 18px;
+  padding: 0;
+  font-size: 11px;
+}
 
 .toolbar-btn {
   width: 30px;
@@ -287,10 +411,6 @@ select {
   color: var(--text-secondary);
 }
 
-.note-header-icon {
-  font-size: 18px;
-}
-
 .note-title-input {
   flex: 1;
   min-width: 0;
@@ -299,6 +419,107 @@ select {
   background: transparent;
   font-size: 16px;
   font-weight: 700;
+}
+
+/*
+ * Mắt xích flex giữa thanh công cụ và nội dung. Ngoài két thì nó trong suốt hoàn
+ * toàn — tồn tại chỉ để khi bước vào két có sẵn một thẻ để đeo khung lên, khỏi phải
+ * dựng/huỷ cả một tầng DOM mỗi lần người dùng ra vào két.
+ */
+.main-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * Đang ở trong Két sắt: cả đường dẫn lẫn nội dung nằm gọn trong một khung đồng,
+ * bốn góc có ổ khoá. Thanh công cụ cố tình nằm NGOÀI khung vì các nút trên đó là
+ * lệnh toàn cục — vẽ chúng vào trong két là nói rằng chúng thuộc về két.
+ */
+.vault-frame {
+  position: relative;
+  margin: 8px 10px 10px;
+  /* Dải đồng dày 10px chạy quanh — chỗ đứng cho bốn ổ khoá, và cũng là thứ khiến nó
+     đọc ra "vách két" chứ không phải "một nét kẻ quanh nội dung" */
+  padding: 10px;
+  border: 2px solid var(--vault);
+  border-radius: 16px;
+  background: var(--vault-bg);
+  overflow: hidden;
+}
+
+/*
+ * Đường dẫn + nội dung gộp thành một tấm liền nằm trong dải đồng. Giữ nền thường
+ * chứ không nhuộm đồng: nền màu làm chữ khó đọc, mà người dùng vào đây để đọc chứ
+ * không phải để ngắm cái két.
+ */
+.vault-frame > .main-header {
+  border-radius: 8px 8px 0 0;
+  background: var(--bg-content);
+}
+
+.vault-frame > .main-body {
+  border-radius: 0 0 8px 8px;
+  background: var(--bg-content);
+}
+
+.vault-rivets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/*
+ * Ổ khoá nằm chồm lên chỗ góc tấm nội dung bị bo tròn cắt đi — vùng chết duy nhất
+ * trong khung, nên nó không che mất chữ nào mà vẫn trông như đang bấu vào tấm.
+ */
+.vault-rivet {
+  position: absolute;
+  color: var(--vault);
+  opacity: 0.6;
+}
+
+.vault-rivet-tl {
+  top: 4px;
+  left: 4px;
+}
+
+.vault-rivet-tr {
+  top: 4px;
+  right: 4px;
+}
+
+.vault-rivet-bl {
+  bottom: 4px;
+  left: 4px;
+}
+
+.vault-rivet-br {
+  bottom: 4px;
+  right: 4px;
+}
+
+/* Trên màn hình hẹp, dải đồng 10px mỗi bên là 40px bề ngang bị lấy mất khỏi nội dung
+   — thu lại vừa đủ để vẫn nhận ra khung */
+@media (max-width: 768px) {
+  .vault-frame {
+    margin: 6px;
+    padding: 7px;
+    border-radius: 12px;
+  }
+
+  .vault-rivet-tl,
+  .vault-rivet-tr {
+    top: 2px;
+  }
+
+  .vault-rivet-bl,
+  .vault-rivet-br {
+    bottom: 2px;
+  }
 }
 
 .main-body {
@@ -322,88 +543,566 @@ select {
   font-size: 44px;
 }
 
-/* ===== Split editor ===== */
+/* ===== Thanh công cụ soạn thảo (dùng chung mọi loại note) ===== */
 
-.split-editor {
+.ed-shell {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.editor-toolbar {
+/*
+ * Một thanh duy nhất cho mọi trình soạn thảo. Nửa trái đổi theo loại note, nửa
+ * phải luôn là lối ra markdown — nhờ vậy chuyển giữa văn bản, bảng và sơ đồ thì
+ * mắt không phải đi tìm lại nút.
+ */
+.ed-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--border);
-}
-
-.segmented {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--segmented-bg);
-}
-
-.segmented button {
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.segmented button.active {
   background: var(--bg-content);
+  flex-shrink: 0;
+}
+
+.ed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ed-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.ed-spacer {
+  flex: 1;
+  min-width: 8px;
+}
+
+.ed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.ed-btn.has-label,
+.ed-btn-menu {
+  padding: 0 9px;
+}
+
+.ed-btn:hover:not(:disabled) {
+  background: var(--hover);
   color: var(--text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.ed-btn.active {
+  background: var(--accent-soft-bg);
+  color: var(--accent);
+}
+
+.ed-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.ed-btn.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.ed-btn-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ed-block-name {
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 62px;
+  text-align: left;
+}
+
+/* B / I / S / mã vẽ bằng chữ — mỗi cái mang đúng kiểu chữ mà nó bật lên */
+.ed-glyph {
+  font-size: 14px;
+  line-height: 1;
+  width: 16px;
+  text-align: center;
+}
+
+.ed-glyph-bold {
+  font-weight: 800;
+}
+
+.ed-glyph-italic {
+  font-style: italic;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.ed-glyph-strike {
+  text-decoration: line-through;
+}
+
+.ed-glyph-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  width: 22px;
+}
+
+/* ----- Menu thả xuống của thanh công cụ ----- */
+
+.ed-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.ed-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ed-menu {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  z-index: 50;
+  min-width: 190px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+.ed-menu.align-right {
+  left: auto;
+  right: 0;
+}
+
+.ed-menu.wide {
+  min-width: 250px;
+}
+
+.ed-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ed-menu-item:hover {
+  background: var(--hover);
+}
+
+.ed-menu-item.danger:hover {
+  color: var(--danger);
+}
+
+.ed-menu-icon {
+  display: inline-flex;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+/* Icon loại note là emoji, không phải svg theo currentColor */
+.ed-menu-emoji {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ed-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ed-menu-label {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-menu-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-menu-check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.ed-menu-sep {
+  display: block;
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+/* Mẫu chữ trong menu kiểu khối: thấy trước cỡ chữ mình sắp chọn */
+.ed-block-sample.h1 {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.ed-block-sample.h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ed-block-sample.h3 {
+  font-size: 14px;
   font-weight: 600;
 }
 
-.insert-select {
-  margin-left: auto;
-  max-width: 180px;
-  padding: 4px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-content);
+.ed-block-sample.h4 {
   font-size: 13px;
+  font-weight: 600;
 }
 
-.split-panes {
+/* ----- Ô nhập liên kết ----- */
+
+.ed-link-pop {
+  min-width: 268px;
+  padding: 9px;
+}
+
+.ed-link-input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-content);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.ed-link-input:focus {
+  border-color: var(--accent);
+}
+
+.ed-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* ===== Thân trình soạn thảo ===== */
+
+/* Cố ý KHÔNG đặt display:flex ở đây — kanban dùng chính ô này làm vùng cuộn
+   ngang, ép nó thành flex column sẽ làm bảng nhiều cột hết trượt được. */
+.ed-body {
   flex: 1;
   min-height: 0;
+}
+
+.rt-body {
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.split-panes.mode-split > .editor-textarea,
-.split-panes.mode-split > .editor-preview {
-  width: 50%;
+/* Chừa gần nửa màn hình dưới đáy: dòng đang gõ không bao giờ dính mép dưới */
+.rt-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px 32px 40vh;
+  cursor: text;
 }
 
-.split-panes.mode-split > .editor-textarea {
-  border-right: 1px solid var(--border);
+.rt-scroll > div {
+  max-width: 780px;
+  margin: 0 auto;
 }
 
-.split-panes.mode-edit > .editor-textarea,
-.split-panes.mode-preview > .editor-preview {
-  width: 100%;
-}
-
-.editor-textarea {
-  border: none;
+/* .markdown-body cho sẵn kiểu chữ của bản xem, nhưng bề rộng thì để .rt-scroll
+   quyết — hai giới hạn chồng nhau sẽ đẩy cột chữ lệch khỏi tâm */
+.rt-content {
   outline: none;
-  resize: none;
-  padding: 16px;
-  background: transparent;
-  font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  min-height: 200px;
+  max-width: none;
+}
+
+.rt-content > * {
+  cursor: auto;
+}
+
+/* Gợi ý khi tài liệu còn trống — chỉ ở khối đầu tiên, không rải khắp trang */
+.rt-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-secondary);
+  opacity: 0.65;
+}
+
+.rt-content .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  border-radius: 8px;
+}
+
+.rt-content ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.3em;
+}
+
+.rt-content ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.rt-content ul[data-type="taskList"] li > label {
+  margin-top: 0.25em;
+  user-select: none;
+}
+
+.rt-content ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rt-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.8em 0;
+  table-layout: fixed;
+  overflow: hidden;
+}
+
+.rt-content th,
+.rt-content td {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  vertical-align: top;
+  position: relative;
+}
+
+.rt-content th {
+  background: var(--segmented-bg);
+  font-weight: 600;
+  text-align: left;
+}
+
+.rt-content .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--selected);
+  pointer-events: none;
+}
+
+.rt-content .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* ----- Khối mã / sơ đồ trong văn bản ----- */
+
+.rt-fence {
+  margin: 0.9em 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--segmented-bg);
+}
+
+.rt-fence-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.rt-fence-lang {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-content);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.rt-fence-toggle {
+  margin-left: auto;
+  padding: 3px 9px;
+  border: none;
+  border-radius: 6px;
+  background: var(--bg-content);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rt-fence-toggle:hover {
+  color: var(--text);
+}
+
+.rt-fence-preview {
+  padding: 12px;
+  background: var(--bg-content);
+}
+
+.rt-fence-empty {
+  color: var(--text-secondary);
   font-size: 13px;
+}
+
+/* Thắng .markdown-body pre — nếu không, khối mã sẽ đeo hai lớp nền chồng nhau */
+.rt-content pre.rt-fence-code {
+  margin: 0;
+  padding: 11px 13px;
+  background: none;
+  border-radius: 0;
+  overflow-x: auto;
+}
+
+.rt-fence-code code {
+  background: none;
+  padding: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 
-.editor-preview {
+/* Đang xem hình thì mã vẫn phải nằm trong DOM cho ProseMirror neo nội dung */
+.rt-fence.is-previewing .rt-fence-code {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ----- Note nhúng trong tài liệu ----- */
+
+.rt-embed {
+  margin: 1em 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-content);
+}
+
+.rt-embed.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft-bg);
+}
+
+.rt-embed-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: var(--accent-soft-bg);
+  border-bottom: 1px solid var(--accent-soft-border);
+  cursor: grab;
+  user-select: none;
+}
+
+.rt-embed-tag {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.rt-embed-id {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-embed-remove {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.rt-embed-remove:hover {
+  color: var(--danger);
+  background: var(--hover);
+}
+
+.rt-embed .note-embed {
+  border: none;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* ===== Hộp xem markdown (nút Xuất) ===== */
+
+.md-sheet {
+  max-width: 720px;
+}
+
+.md-sheet-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 52vh;
   overflow: auto;
-  padding: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--segmented-bg);
+  user-select: text;
 }
 
 /* ===== Markdown ===== */
@@ -938,29 +1637,6 @@ span.kanban-column-title {
   pointer-events: none;
 }
 
-.mm-source {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 16px;
-}
-
-.mm-source-note {
-  color: var(--text-secondary);
-  font-size: 13px;
-  margin-bottom: 10px;
-}
-
-.mm-source-code {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  background: var(--segmented-bg);
-  border-radius: 10px;
-  padding: 14px 16px;
-}
-
 /* Dropdown «Sắp xếp tự động» */
 .mm-menu-wrap {
   position: relative;
@@ -1431,23 +2107,9 @@ span.kanban-column-title {
     display: inline-flex;
   }
 
-  .traffic-lights {
+  /* Sidebar hẹp: bỏ chữ TreeNotes, giữ logo để ô tìm kiếm còn chỗ thở */
+  .brand-name {
     display: none;
-  }
-
-  .split-panes.mode-split {
-    flex-direction: column;
-  }
-
-  .split-panes.mode-split > .editor-textarea,
-  .split-panes.mode-split > .editor-preview {
-    width: 100%;
-    height: 50%;
-  }
-
-  .split-panes.mode-split > .editor-textarea {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
   }
 
   .kanban-column {
