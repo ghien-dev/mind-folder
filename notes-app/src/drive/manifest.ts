@@ -43,6 +43,18 @@ interface NodeBase {
    */
   order?: number
   /**
+   * Toạ độ của mục trong khung nhìn Mindmap của thư mục (explorer/FolderMindmap).
+   *
+   * MỘT không gian toạ độ duy nhất cho cả cây, không phải mỗi thư mục một hệ trục:
+   * khung nhìn mindmap mở từ thư mục nào cũng chỉ là lọc bớt cây rồi canh lại
+   * khung, nên một mục kéo đi đâu là nằm yên ở đó dù nhìn từ cấp nào. Chia theo
+   * từng thư mục gốc sẽ khiến cùng một mục có mấy vị trí khác nhau, và người dùng
+   * sắp lại bố cục ở cấp này thì cấp kia vẫn nguyên như cũ.
+   *
+   * Vắng mặt = chưa từng được kéo; lúc đó bố cục tự động điền vào chỗ trống.
+   */
+  mm?: { x: number; y: number }
+  /**
    * Thời điểm bị bỏ vào Thùng rác. Có mặt = đang nằm trong Thùng rác.
    *
    * Cố tình chỉ ĐÁNH DẤU chứ không chuyển node sang một thư mục Thùng rác thật: một

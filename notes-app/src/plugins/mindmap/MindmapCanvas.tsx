@@ -16,38 +16,28 @@ import {
   type MindMap,
   type MindNode,
 } from './model'
-
-const NODE_H = 40
-const CHILD_DX = 200
-const SIB_DY = 58
-const MIN_SCALE = 0.3
-const MAX_SCALE = 2.5
-const NODE_FONT = "600 14px -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif"
+import {
+  clamp,
+  edgePath,
+  fitViewport,
+  junctionPoint,
+  nodeWidth,
+  toWorld as toWorldPoint,
+  zoomAt,
+  CHILD_DX,
+  MAX_SCALE,
+  MIN_SCALE,
+  NODE_H,
+  SIB_DY,
+  type Viewport,
+} from './canvasKit'
 
 const uid = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2)
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const clone = (map: MindMap): MindMap => ({ nodes: map.nodes.map((n) => ({ ...n })) })
-
-// Đo bề rộng node theo nội dung (dùng chung 1 canvas 2d)
-let measureCtx: CanvasRenderingContext2D | null = null
-function nodeWidth(text: string): number {
-  if (!measureCtx) {
-    measureCtx = document.createElement('canvas').getContext('2d')
-    if (measureCtx) measureCtx.font = NODE_FONT
-  }
-  const w = measureCtx ? measureCtx.measureText(text || ' ').width : (text || ' ').length * 8
-  return clamp(Math.round(w) + 44, 76, 300)
-}
-
-interface Viewport {
-  tx: number
-  ty: number
-  scale: number
-}
 
 interface DragState {
   id: string
@@ -132,35 +122,16 @@ export function MindmapCanvas({
   })()
 
   // Điểm gom các dây nối tới node con, nằm sát mép node về phía trọng tâm các con.
-  const junctionOf = (node: MindNode) => {
-    const c = posOf(node)
-    const kids = childrenOf(map, node.id)
-    if (kids.length === 0) return c
-    let kx = 0
-    let ky = 0
-    for (const k of kids) {
-      const p = posOf(k)
-      kx += p.x
-      ky += p.y
-    }
-    let dx = kx / kids.length - c.x
-    let dy = ky / kids.length - c.y
-    const len = Math.hypot(dx, dy) || 1
-    dx /= len
-    dy /= len
-    const hw = nodeWidth(node.text) / 2
-    const hh = NODE_H / 2
-    const t = Math.min(hw / (Math.abs(dx) || 1e-6), hh / (Math.abs(dy) || 1e-6))
-    return { x: c.x + dx * (t + 6), y: c.y + dy * (t + 6) }
-  }
+  const junctionOf = (node: MindNode) =>
+    junctionPoint(
+      posOf(node),
+      childrenOf(map, node.id).map(posOf),
+      nodeWidth(node.text) / 2,
+      NODE_H / 2,
+    )
 
-  const toWorld = (clientX: number, clientY: number) => {
-    const rect = containerRef.current!.getBoundingClientRect()
-    return {
-      x: (clientX - rect.left - vp.tx) / vp.scale,
-      y: (clientY - rect.top - vp.ty) / vp.scale,
-    }
-  }
+  const toWorld = (clientX: number, clientY: number) =>
+    toWorldPoint(containerRef.current!.getBoundingClientRect(), vp, clientX, clientY)
 
   const nodeAt = (wx: number, wy: number, exclude: Set<string>): MindNode | null => {
     for (let i = map.nodes.length - 1; i >= 0; i--) {
@@ -182,31 +153,13 @@ export function MindmapCanvas({
   // ----- fit view -----
   const fitView = useCallback(() => {
     const el = containerRef.current
-    if (!el || map.nodes.length === 0) return
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    for (const n of map.nodes) {
-      const w = nodeWidth(n.text)
-      minX = Math.min(minX, n.x - w / 2)
-      maxX = Math.max(maxX, n.x + w / 2)
-      minY = Math.min(minY, n.y - NODE_H / 2)
-      maxY = Math.max(maxY, n.y + NODE_H / 2)
-    }
-    const pad = 70
-    const cw = el.clientWidth
-    const ch = el.clientHeight
-    const scale = clamp(
-      Math.min(cw / (maxX - minX + pad * 2), ch / (maxY - minY + pad * 2)),
-      MIN_SCALE,
-      1.4,
+    if (!el) return
+    const next = fitViewport(
+      map.nodes.map((n) => ({ x: n.x, y: n.y, w: nodeWidth(n.text) })),
+      el.clientWidth,
+      el.clientHeight,
     )
-    setVp({
-      scale,
-      tx: cw / 2 - ((minX + maxX) / 2) * scale,
-      ty: ch / 2 - ((minY + maxY) / 2) * scale,
-    })
+    if (next) setVp(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map])
 
@@ -236,10 +189,7 @@ export function MindmapCanvas({
       const cy = e.clientY - rect.top
       setVp((v) => {
         const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1
-        const scale = clamp(v.scale * factor, MIN_SCALE, MAX_SCALE)
-        const wx = (cx - v.tx) / v.scale
-        const wy = (cy - v.ty) / v.scale
-        return { scale, tx: cx - wx * scale, ty: cy - wy * scale }
+        return zoomAt(v, cx, cy, clamp(v.scale * factor, MIN_SCALE, MAX_SCALE))
       })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -400,12 +350,9 @@ export function MindmapCanvas({
     if (!el) return
     const cx = el.clientWidth / 2
     const cy = el.clientHeight / 2
-    setVp((v) => {
-      const scale = clamp((Math.round(v.scale * 10) + delta) / 10, MIN_SCALE, MAX_SCALE)
-      const wx = (cx - v.tx) / v.scale
-      const wy = (cy - v.ty) / v.scale
-      return { scale, tx: cx - wx * scale, ty: cy - wy * scale }
-    })
+    setVp((v) =>
+      zoomAt(v, cx, cy, clamp((Math.round(v.scale * 10) + delta) / 10, MIN_SCALE, MAX_SCALE)),
+    )
   }
 
   // ----- kéo node -----
@@ -624,11 +571,6 @@ export function MindmapCanvas({
   }
 
   // ----- render -----
-  const edgePath = (p: { x: number; y: number }, c: { x: number; y: number }) => {
-    const midX = (p.x + c.x) / 2
-    return `M ${p.x} ${p.y} C ${midX} ${p.y}, ${midX} ${c.y}, ${c.x} ${c.y}`
-  }
-
   // Node đang chọn (và không đang soạn) → hiện gợi ý thêm node bằng nút +.
   const selNode = selectedId ? map.nodes.find((n) => n.id === selectedId) : undefined
   const showAdd = selNode && editingId !== selNode.id && dragId !== selNode.id

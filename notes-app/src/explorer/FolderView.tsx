@@ -6,8 +6,22 @@ import { TRASH_ID, type AnyNode } from '../drive/manifest'
 import { displayName, displayNoteType } from '../crypto/node'
 import { getPlugin } from '../plugins/registry'
 import { VaultIcon, FolderIcon, EmptyFolderIcon, TrashIcon } from './VaultIcon'
+import { FolderMindmap } from './FolderMindmap'
 
-type ViewMode = 'grid' | 'list'
+type ViewMode = 'grid' | 'list' | 'mindmap'
+
+/**
+ * Chế độ mở mặc định là Mindmap: bấm một mục trên cây sidebar thì thứ đáng xem
+ * nhất là hình dạng của cả nhánh, không phải danh sách một tầng. Lựa chọn của
+ * người dùng vẫn thắng và vẫn được nhớ — đây chỉ là chỗ rơi vào khi chưa ai chọn gì.
+ */
+const DEFAULT_MODE: ViewMode = 'mindmap'
+const MODE_STORE = 'polynote:viewmode'
+
+function loadMode(): ViewMode {
+  const raw = localStorage.getItem(MODE_STORE)
+  return raw === 'grid' || raw === 'list' || raw === 'mindmap' ? raw : DEFAULT_MODE
+}
 
 /** `manual` = đúng thứ tự người dùng đã kéo-thả; các khoá còn lại là sắp xếp theo cột */
 type SortKey = 'manual' | 'name' | 'type' | 'created' | 'updated'
@@ -94,16 +108,14 @@ export function FolderView({
   onCreate: (parentId: string) => void
 }) {
   const state = useAppState()
-  const [mode, setMode] = useState<ViewMode>(
-    () => (localStorage.getItem('polynote:viewmode') as ViewMode) || 'grid',
-  )
+  const [mode, setMode] = useState<ViewMode>(loadMode)
   const [sort, setSortState] = useState<Sort>(loadSort)
   const folder = state.manifest.nodes[folderId]
   const locked = !!folder?.vault && !state.vaultKeys[folderId]
 
   const setViewMode = (m: ViewMode) => {
     setMode(m)
-    localStorage.setItem('polynote:viewmode', m)
+    localStorage.setItem(MODE_STORE, m)
   }
 
   const setSort = (s: Sort) => {
@@ -150,28 +162,59 @@ export function FolderView({
     )
   }
 
+  const toolbar = (
+    <div className="folder-view-toolbar">
+      {/* Cố tình KHÔNG đếm số Két sắt đang ẩn ở đây: nói "có 3 két đang ẩn" là
+          tiết lộ đúng cái mà việc ẩn định giấu đi. */}
+      <span className="folder-count">{items.length} mục</span>
+      <span className="spacer" />
+      <button
+        className={`toolbar-btn${mode === 'mindmap' ? ' active' : ''}`}
+        title="Dạng mindmap"
+        onClick={() => setViewMode('mindmap')}
+      >
+        ⛬
+      </button>
+      <button
+        className={`toolbar-btn${mode === 'grid' ? ' active' : ''}`}
+        title="Dạng lưới"
+        onClick={() => setViewMode('grid')}
+      >
+        ▦
+      </button>
+      <button
+        className={`toolbar-btn${mode === 'list' ? ' active' : ''}`}
+        title="Dạng danh sách"
+        onClick={() => setViewMode('list')}
+      >
+        ☰
+      </button>
+    </div>
+  )
+
+  // Mindmap tự quản lấy khung của nó: canvas phải chiếm đúng phần còn lại và tự
+  // cuộn bằng cách kéo khung, nên không đi qua nhánh cuộn dọc bên dưới. Thư mục
+  // rỗng cũng vẫn vẽ — còn mỗi node gốc, nhưng từ đó [Tab] tạo được mục đầu tiên.
+  if (mode === 'mindmap') {
+    return (
+      <div className="folder-view is-mindmap">
+        {toolbar}
+        <FolderMindmap
+          folderId={folderId}
+          onOpenFolder={onOpenFolder}
+          onOpenFile={onOpenFile}
+          onContextMenu={onContextMenu}
+          onEmptyContextMenu={onEmptyContextMenu}
+          onUnlock={onUnlock}
+          onCreate={onCreate}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="folder-view" onContextMenu={onEmptyContextMenu}>
-      <div className="folder-view-toolbar">
-        {/* Cố tình KHÔNG đếm số Két sắt đang ẩn ở đây: nói "có 3 két đang ẩn" là
-            tiết lộ đúng cái mà việc ẩn định giấu đi. */}
-        <span className="folder-count">{items.length} mục</span>
-        <span className="spacer" />
-        <button
-          className={`toolbar-btn${mode === 'grid' ? ' active' : ''}`}
-          title="Dạng lưới"
-          onClick={() => setViewMode('grid')}
-        >
-          ▦
-        </button>
-        <button
-          className={`toolbar-btn${mode === 'list' ? ' active' : ''}`}
-          title="Dạng danh sách"
-          onClick={() => setViewMode('list')}
-        >
-          ☰
-        </button>
-      </div>
+      {toolbar}
 
       {items.length === 0 ? (
         folderId === TRASH_ID ? (

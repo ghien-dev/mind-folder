@@ -346,6 +346,30 @@ export function reorderNode(nodeId: string, index: number): void {
   mutate((mm) => applyPosition(mm, nodeId, node.parentId ?? ROOT_ID, index))
 }
 
+/**
+ * Ghi toạ độ mindmap cho một loạt mục — một lần ghi manifest cho cả nhóm.
+ *
+ * Nhận cả danh sách thay vì gọi từng mục vì kéo nhiều node cùng lúc là chuyện
+ * thường; gọi lẻ n lần sẽ tạo n bản manifest liên tiếp, mỗi bản lại hẹn giờ đẩy
+ * lên Drive đè lên bản trước.
+ *
+ * CÓ cập nhật `updatedAt`, dù đây chỉ là chuyện hiển thị: `mergeManifests` chọn
+ * bản mới hơn theo đúng trường này, không đụng vào thì vị trí vừa kéo sẽ bị bản
+ * cũ trên Drive nuốt mất ở lần đồng bộ kế tiếp.
+ */
+export function setNodePositions(moves: { id: string; x: number; y: number }[]): void {
+  if (moves.length === 0) return
+  const now = Date.now()
+  mutate((mm) => {
+    for (const mv of moves) {
+      const n = mm.nodes[mv.id]
+      if (!n) continue
+      n.mm = { x: Math.round(mv.x), y: Math.round(mv.y) }
+      n.updatedAt = now
+    }
+  })
+}
+
 export async function moveNode(
   nodeId: string,
   newParentId: string,

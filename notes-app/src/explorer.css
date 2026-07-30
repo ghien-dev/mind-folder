@@ -1167,6 +1167,51 @@
   padding: 0 0 24px;
 }
 
+/* Chế độ mindmap: canvas tự lo phần cuộn bằng cách kéo khung, nên khung ngoài phải
+   thôi cuộn hẳn — để cả hai cùng cuộn thì kéo nền một cái là trang trôi theo. */
+.folder-view.is-mindmap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* Node trong mindmap thư mục = icon + tên, khác node mindmap thường chỉ có chữ */
+.fm-node {
+  gap: 6px;
+}
+
+.fm-node-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.fm-node-icon .item-emoji {
+  font-size: 15px;
+}
+
+/* Két sắt nhận ra bằng khung bao, không bằng icon — cùng quy ước với cây và lưới */
+.fm-node.is-vault {
+  border-color: var(--vault-border);
+  background: var(--vault-bg);
+  box-shadow:
+    inset 0 1px 0 var(--vault-hi),
+    inset 0 -1px 0 var(--vault-sh);
+}
+
+.fm-node.is-vault.is-locked {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* Gốc khung nhìn là thư mục ĐANG mở: nền nhấn của .mm-node.root nuốt mất màu két,
+   nên khi nó vừa là gốc vừa là két thì trả lại viền két và cho chữ đọc được */
+.fm-node.root.is-vault {
+  color: var(--text);
+}
+
 .folder-view-toolbar {
   display: flex;
   align-items: center;
